@@ -1,0 +1,14 @@
+# Machine Learning model files
+# because they're gigantic
+*.keras
+*.h5
+*.hdf5
+*.pkl
+*.joblib
+*.model
+*.pt
+*.pth
+*.onnx
+*.pb
+*.tflite
+*.mlmodel
