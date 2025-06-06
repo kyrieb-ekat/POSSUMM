@@ -7,7 +7,7 @@ matplotlib==3.9.4
 
 # Image Processing
 pillow==11.1.0
-opencv-python==4.10.0
+opencv-python==4.10.0.84
 albumentations==1.4.20
 
 # Utilities
