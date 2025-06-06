@@ -30,294 +30,257 @@ class ManuscriptPreprocessor:
     - Layout analysis
     """
     
-    def __init__(self, dataset_dir: str, output_dir: str):
-        """
-        Initialize the preprocessor with input and output directories.
-        
-        Args:
-            dataset_dir: Path to the raw dataset directory
-            output_dir: Path where processed data will be saved
-        """
-        self.dataset_dir = dataset_dir
-        self.output_dir = output_dir
-        self.features_db = {}
-        
-        # Create output directory structure if it doesn't exist
-        for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(output_dir, subset)
-            os.makedirs(subset_dir, exist_ok=True)
+    # Updated sections for manuscript_preprocessor.py
+# Add these methods to your ManuscriptPreprocessor class
 
-    def split_dataset(self, train_size: float = 0.7, val_size: float = 0.15) -> None:
-        """
-        Split the dataset into train, validation, and test sets.
-        
-        Args:
-            train_size: Proportion of data for training (default: 0.7)
-            val_size: Proportion of data for validation (default: 0.15)
-            
-        Note: test_size will be automatically calculated as 1 - (train_size + val_size)
-        """
-        for class_dir in os.listdir(self.dataset_dir):
-            class_path = os.path.join(self.dataset_dir, class_dir)
-            if not os.path.isdir(class_path):
-                continue
-            
-            images = [os.path.join(class_path, img) for img in os.listdir(class_path)]
-            
-            # Split dataset into train, validation, and test
-            train, temp = train_test_split(images, train_size=train_size, random_state=42)
-            val, test = train_test_split(temp, test_size=(val_size / (1 - train_size)), random_state=42)
-            
-            for subset, subset_name in [(train, "train"), (val, "validation"), (test, "test")]:
-                subset_dir = os.path.join(self.output_dir, subset_name, class_dir)
-                os.makedirs(subset_dir, exist_ok=True)
-                for img in subset:
-                    try:
-                        shutil.copy(img, subset_dir)
-                    except Exception as e:
-                        print(f"Error copying {img} to {subset_dir}: {e}")
-
-    def normalize_images(self, target_size: Tuple[int, int] = (512, 512)) -> None:
-        """
-        Normalize all images for consistent size and contrast.
-        
-        Args:
-            target_size: Tuple of (width, height) for output images
-        """
-        for subset in ['train', 'validation', 'test']:
-            subset_path = os.path.join(self.output_dir, subset)
-            for class_dir in os.listdir(subset_path):
-                class_path = os.path.join(subset_path, class_dir)
-                if not os.path.isdir(class_path):
-                    continue
-                    
-                for img_name in os.listdir(class_path):
-                    img_path = os.path.join(class_path, img_name)
-                    try:
-                        # Read image
-                        img = cv2.imread(img_path)
-                        if img is None:
-                            print(f"Could not read {img_path}")
-                            continue
-                            
-                        # Convert to grayscale if not already
-                        if len(img.shape) == 3:
-                            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                        else:
-                            gray = img
-                            
-                        # Apply adaptive histogram equalization
-                        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-                        normalized = clahe.apply(gray)
-                        
-                        # Resize to target dimensions
-                        resized = cv2.resize(normalized, target_size, interpolation=cv2.INTER_AREA)
-                        
-                        # Save the normalized image
-                        cv2.imwrite(img_path, resized)
-                        
-                    except Exception as e:
-                        print(f"Error processing {img_path}: {e}")
-
-    def generate_augmentations(self, augmentation_factor: int = 3) -> None:
-        """
-        Generate augmented versions of training images.
-        
-        Args:
-            augmentation_factor: Number of augmented versions to create per image
-        """
-        train_dir = os.path.join(self.output_dir, 'train')
-        
-        # Define augmentation pipeline
-        transform = A.Compose([
-            A.RandomRotate(limit=5, p=0.5),
-            A.RandomBrightnessContrast(p=0.5),
-            A.GaussNoise(var_limit=(10, 50), p=0.3),
-            A.GridDistortion(num_steps=5, distort_limit=0.3, p=0.3),
-            A.OneOf([
-                A.Blur(blur_limit=3, p=0.5),
-                A.MedianBlur(blur_limit=3, p=0.5),
-            ], p=0.2),
-        ])
-        
-        # Create augmented directory
-        augmented_dir = os.path.join(self.output_dir, 'augmented')
-        os.makedirs(augmented_dir, exist_ok=True)
-        
-        for class_dir in os.listdir(train_dir):
-            class_path = os.path.join(train_dir, class_dir)
-            if not os.path.isdir(class_path):
-                continue
-                
-            aug_class_dir = os.path.join(augmented_dir, class_dir)
-            os.makedirs(aug_class_dir, exist_ok=True)
-            
-            for img_name in os.listdir(class_path):
-                self._augment_single_image(img_name, class_path, aug_class_dir, transform, augmentation_factor)
-
-    def _augment_single_image(self, img_name: str, class_path: str, aug_class_dir: str, 
-                            transform: A.Compose, augmentation_factor: int) -> None:
-        """
-        Helper method to augment a single image.
-        """
-        img_path = os.path.join(class_path, img_name)
-        try:
-            img = cv2.imread(img_path)
-            if img is None:
-                return
-            
-            for i in range(augmentation_factor):
-                augmented = transform(image=img)['image']
-                base_name, ext = os.path.splitext(img_name)
-                aug_name = f"{base_name}_aug{i}{ext}"
-                
-                # Save to augmented directory
-                aug_path = os.path.join(aug_class_dir, aug_name)
-                cv2.imwrite(aug_path, augmented)
-                
-                # Also save to original train directory
-                train_aug_path = os.path.join(class_path, aug_name)
-                cv2.imwrite(train_aug_path, augmented)
-                
-        except Exception as e:
-            print(f"Error augmenting {img_path}: {e}")
-
-    def extract_features(self) -> Dict:
-        """
-        Extract features from all images and save to features database.
-        
-        Returns:
-            Dict containing extracted features for all images
-        """
-        for subset in ['train', 'validation', 'test']:
-            subset_path = os.path.join(self.output_dir, subset)
-            for class_dir in os.listdir(subset_path):
-                class_path = os.path.join(subset_path, class_dir)
-                if not os.path.isdir(class_path):
-                    continue
-                    
-                for img_name in os.listdir(class_path):
-                    img_path = os.path.join(class_path, img_name)
-                    self._extract_single_image_features(img_path, class_dir, subset)
-        
-        # Save features database
-        feature_file = os.path.join(self.output_dir, 'features_db.pkl')
-        with open(feature_file, 'wb') as f:
-            pickle.dump(self.features_db, f)
-        
-        return self.features_db
-
-    def _extract_single_image_features(self, img_path: str, class_dir: str, subset: str) -> None:
-        """
-        Helper method to extract features from a single image.
-        """
-        staffline_confidence = self._detect_stafflines(img_path)
-        layout_features = self._analyze_layout(img_path)
-        
-        if layout_features:
-            self.features_db[img_path] = {
-                'staffline_confidence': staffline_confidence,
-                'layout_features': layout_features,
-                'class': class_dir,
-                'subset': subset
-            }
-
-    def _detect_stafflines(self, img_path: str) -> float:
-        """
-        Detect stafflines in an image and return confidence score.
-        """
-        img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
-        if img is None:
-            return 0.0
-            
-        edges = cv2.Canny(img, 50, 150, apertureSize=3)
-        lines = cv2.HoughLinesP(edges, 1, np.pi/180, threshold=100, 
-                               minLineLength=100, maxLineGap=10)
-        
-        if lines is None:
-            return 0.0
-            
-        horizontal_count = 0
-        for line in lines:
-            x1, y1, x2, y2 = line[0]
-            angle = np.abs(np.arctan2(y2 - y1, x2 - x1) * 180 / np.pi)
-            if angle < 5 or angle > 175:
-                horizontal_count += 1
-        
-        return min(1.0, horizontal_count / 10)
-
-    def _analyze_layout(self, img_path: str) -> Optional[Dict[str, float]]:
-        """
-        Analyze layout features of an image.
-        """
-        img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
-        if img is None:
-            return None
-            
-        features = {}
-        
-        # Calculate text-to-space ratio
-        _, binary = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY_INV+cv2.THRESH_OTSU)
-        text_pixels = np.sum(binary > 0)
-        total_pixels = img.shape[0] * img.shape[1]
-        features['text_ratio'] = text_pixels / total_pixels
-        
-        # Calculate margins
-        h_proj = np.sum(binary, axis=1)
-        v_proj = np.sum(binary, axis=0)
-        
-        non_zero_rows = np.where(h_proj > 0)[0]
-        non_zero_cols = np.where(v_proj > 0)[0]
-        
-        if len(non_zero_rows) > 0 and len(non_zero_cols) > 0:
-            features.update({
-                'top_margin': non_zero_rows[0] / img.shape[0],
-                'bottom_margin': (img.shape[0] - non_zero_rows[-1]) / img.shape[0],
-                'left_margin': non_zero_cols[0] / img.shape[1],
-                'right_margin': (img.shape[1] - non_zero_cols[-1]) / img.shape[1]
-            })
-        
-        return features
-
-    def process_sequential_pages(self) -> None:
-        """
-        Process sequential pages to create linkage features.
-        Note: This is a placeholder for future implementation.
-        """
-        pass
-
-    def preprocess_dataset(self) -> None:
-        """
-        Run the complete preprocessing pipeline.
-        """
-        print("Starting preprocessing pipeline...")
-        
-        print("1. Splitting dataset into train, validation, and test sets...")
-        self.split_dataset()
-        
-        print("2. Normalizing images...")
-        self.normalize_images()
-        
-        print("3. Generating augmented data...")
-        self.generate_augmentations()
-        
-        print("4. Extracting features...")
-        self.extract_features()
-        
-        print("5. Processing sequential pages...")
-        self.process_sequential_pages()
-        
-        print("Preprocessing complete!")
-
-
-def main():
-    """Main entry point for preprocessing pipeline."""
-    dataset_dir = '/path/to/raw_dataset'
-    output_dir = '/path/to/output'
+def __init__(self, dataset_dir: str, output_dir: str, exclude_ambiguous: bool = True):
+    """
+    Initialize the preprocessor with input and output directories.
     
-    preprocessor = ManuscriptPreprocessor(dataset_dir, output_dir)
-    preprocessor.preprocess_dataset()
+    Args:
+        dataset_dir: Path to the raw dataset directory
+        output_dir: Path where processed data will be saved
+        exclude_ambiguous: Whether to exclude ambiguous class from training
+    """
+    self.dataset_dir = dataset_dir
+    self.output_dir = output_dir
+    self.features_db = {}
+    self.exclude_ambiguous = exclude_ambiguous
+    
+    # Define valid training classes
+    if exclude_ambiguous:
+        self.valid_classes = ['st_gall', 'hispanic', 'beneventan', 'square']
+        self.class_mapping = {name: idx for idx, name in enumerate(self.valid_classes)}
+    else:
+        self.valid_classes = ['st_gall', 'hispanic', 'beneventan', 'square', 'ambiguous']
+        self.class_mapping = {name: idx for idx, name in enumerate(self.valid_classes)}
+    
+    # Create output directory structure
+    for subset in ['train', 'validation', 'test']:
+        subset_dir = os.path.join(output_dir, subset)
+        os.makedirs(subset_dir, exist_ok=True)
+        
+        # Only create directories for valid classes
+        for class_name in self.valid_classes:
+            class_dir = os.path.join(subset_dir, class_name)
+            os.makedirs(class_dir, exist_ok=True)
+    
+    # Create separate directory for ambiguous samples if excluding them
+    if exclude_ambiguous:
+        self.ambiguous_dir = os.path.join(output_dir, 'ambiguous_samples')
+        for subset in ['train', 'validation', 'test']:
+            os.makedirs(os.path.join(self.ambiguous_dir, subset), exist_ok=True)
 
+def split_dataset(self, train_size: float = 0.7, val_size: float = 0.15) -> None:
+    """
+    Split the dataset into train, validation, and test sets.
+    Now handles ambiguous class exclusion.
+    
+    Args:
+        train_size: Proportion of data for training (default: 0.7)
+        val_size: Proportion of data for validation (default: 0.15)
+    """
+    ambiguous_count = 0
+    processed_classes = {}
+    
+    for class_dir in os.listdir(self.dataset_dir):
+        class_path = os.path.join(self.dataset_dir, class_dir)
+        if not os.path.isdir(class_path):
+            continue
+        
+        class_name = class_dir.lower()
+        images = [os.path.join(class_path, img) for img in os.listdir(class_path)]
+        
+        # Handle ambiguous class separately
+        if class_name == 'ambiguous' and self.exclude_ambiguous:
+            print(f"Processing {len(images)} ambiguous samples separately...")
+            self._handle_ambiguous_samples(images)
+            ambiguous_count = len(images)
+            continue
+        
+        # Skip if not in valid classes
+        if class_name not in self.valid_classes:
+            print(f"Warning: Skipping unknown class '{class_name}'")
+            continue
+        
+        # Split dataset into train, validation, and test
+        train, temp = train_test_split(images, train_size=train_size, random_state=42)
+        val, test = train_test_split(temp, test_size=(val_size / (1 - train_size)), random_state=42)
+        
+        processed_classes[class_name] = {
+            'train': len(train),
+            'validation': len(val), 
+            'test': len(test)
+        }
+        
+        for subset, subset_name in [(train, "train"), (val, "validation"), (test, "test")]:
+            subset_dir = os.path.join(self.output_dir, subset_name, class_name)
+            for img in subset:
+                try:
+                    shutil.copy(img, subset_dir)
+                except Exception as e:
+                    print(f"Error copying {img} to {subset_dir}: {e}")
+    
+    # Print summary
+    print("\nDataset split summary:")
+    for class_name, counts in processed_classes.items():
+        total = sum(counts.values())
+        print(f"{class_name.title()}: {total} total "
+              f"(train: {counts['train']}, val: {counts['validation']}, test: {counts['test']})")
+    
+    if ambiguous_count > 0:
+        print(f"Ambiguous: {ambiguous_count} samples moved to separate directory")
 
-if __name__ == "__main__":
-    main()
+def _handle_ambiguous_samples(self, images: List[str]) -> None:
+    """
+    Handle ambiguous samples by moving them to separate directory.
+    
+    Args:
+        images: List of image paths for ambiguous class
+    """
+    # Split ambiguous samples using same proportions
+    train, temp = train_test_split(images, train_size=0.7, random_state=42)
+    val, test = train_test_split(temp, test_size=0.5, random_state=42)
+    
+    for subset, subset_name in [(train, "train"), (val, "validation"), (test, "test")]:
+        subset_dir = os.path.join(self.ambiguous_dir, subset_name)
+        for img in subset:
+            try:
+                filename = os.path.basename(img)
+                shutil.copy(img, os.path.join(subset_dir, filename))
+            except Exception as e:
+                print(f"Error copying ambiguous sample {img}: {e}")
+
+def _extract_single_image_features(self, img_path: str, class_dir: str, subset: str) -> None:
+    """
+    Helper method to extract features from a single image.
+    Updated to handle new class mapping.
+    """
+    staffline_confidence = self._detect_stafflines(img_path)
+    layout_features = self._analyze_layout(img_path)
+    
+    if layout_features:
+        # Map class name to index
+        class_name = class_dir.lower()
+        class_index = self.class_mapping.get(class_name, -1)
+        
+        if class_index == -1:
+            print(f"Warning: Unknown class '{class_name}' for {img_path}")
+            return
+        
+        self.features_db[img_path] = {
+            'staffline_confidence': staffline_confidence,
+            'layout_features': layout_features,
+            'class': class_name,
+            'class_index': class_index,
+            'subset': subset
+        }
+
+def get_class_distribution(self) -> Dict[str, Dict[str, int]]:
+    """
+    Get the distribution of classes across train/val/test splits.
+    
+    Returns:
+        Dictionary with class distribution information
+    """
+    distribution = {}
+    
+    for subset in ['train', 'validation', 'test']:
+        subset_path = os.path.join(self.output_dir, subset)
+        subset_dist = {}
+        
+        for class_name in self.valid_classes:
+            class_path = os.path.join(subset_path, class_name)
+            if os.path.exists(class_path):
+                subset_dist[class_name] = len(os.listdir(class_path))
+            else:
+                subset_dist[class_name] = 0
+        
+        distribution[subset] = subset_dist
+    
+    # Add ambiguous samples if they exist
+    if hasattr(self, 'ambiguous_dir') and os.path.exists(self.ambiguous_dir):
+        ambiguous_dist = {}
+        for subset in ['train', 'validation', 'test']:
+            ambiguous_path = os.path.join(self.ambiguous_dir, subset)
+            if os.path.exists(ambiguous_path):
+                ambiguous_dist[subset] = len(os.listdir(ambiguous_path))
+            else:
+                ambiguous_dist[subset] = 0
+        distribution['ambiguous_excluded'] = ambiguous_dist
+    
+    return distribution
+
+def calculate_class_weights(self) -> Dict[int, float]:
+    """
+    Calculate class weights based on actual sample distribution.
+    
+    Returns:
+        Dictionary mapping class index to weight
+    """
+    # Count samples per class from features database
+    class_counts = {i: 0 for i in range(len(self.valid_classes))}
+    
+    for features in self.features_db.values():
+        class_idx = features.get('class_index')
+        if class_idx is not None and class_idx in class_counts:
+            class_counts[class_idx] += 1
+    
+    print(f"Actual training class distribution: {class_counts}")
+    
+    # Calculate weights using square root to moderate extreme weighting
+    max_samples = max(class_counts.values())
+    class_weights = {}
+    
+    for class_idx, count in class_counts.items():
+        if count > 0:
+            weight = np.sqrt(max_samples / count)
+            class_weights[class_idx] = weight
+            class_name = self.valid_classes[class_idx]
+            print(f"Class {class_name} (index {class_idx}): {count} samples, weight: {weight:.3f}")
+        else:
+            print(f"Warning: Class index {class_idx} has 0 samples!")
+    
+    return class_weights
+
+def preprocess_dataset(self) -> None:
+    """
+    Run the complete preprocessing pipeline with ambiguous class handling.
+    """
+    print("Starting preprocessing pipeline...")
+    print(f"Exclude ambiguous class: {self.exclude_ambiguous}")
+    print(f"Valid training classes: {self.valid_classes}")
+    
+    print("1. Splitting dataset into train, validation, and test sets...")
+    self.split_dataset()
+    
+    print("2. Normalizing images...")
+    self.normalize_images()
+    
+    print("3. Generating augmented data...")
+    self.generate_augmentations()
+    
+    print("4. Extracting features...")
+    self.extract_features()
+    
+    print("5. Analyzing class distribution...")
+    distribution = self.get_class_distribution()
+    for subset, counts in distribution.items():
+        if subset != 'ambiguous_excluded':
+            total = sum(counts.values())
+            print(f"{subset.title()}: {total} total samples")
+            for class_name, count in counts.items():
+                print(f"  {class_name}: {count}")
+        else:
+            total = sum(counts.values())
+            print(f"Ambiguous (excluded): {total} total samples")
+    
+    print("6. Calculating class weights...")
+    self.class_weights = self.calculate_class_weights()
+    
+    print("7. Processing sequential pages...")
+    self.process_sequential_pages()
+    
+    print("Preprocessing complete!")
+    print(f"Features database contains {len(self.features_db)} samples")
+    print(f"Number of training classes: {len(self.valid_classes)}")
