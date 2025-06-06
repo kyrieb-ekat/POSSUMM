@@ -12,3 +12,5 @@
 *.pb
 *.tflite
 *.mlmodel
+backend/dataset/global_dataset/raw_dataset/
+backend/dataset/local_dataset/raw_dataset/
