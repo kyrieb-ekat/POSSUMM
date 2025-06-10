@@ -14,3 +14,6 @@
 *.mlmodel
 backend/dataset/global_dataset/raw_dataset/
 backend/dataset/local_dataset/raw_dataset/
+backend/dataset/local_dataset/test_run/
+backend/dataset/global_dataset/test_run
+backend/dataset/
