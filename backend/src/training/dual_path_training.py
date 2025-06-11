@@ -543,7 +543,12 @@ def train_dual_pathway_with_kfold(
     # avg_acc = np.mean([m["test_accuracy"] for m in fold_metrics])
     # std_acc = np.std([m["test_accuracy"] for m in fold_metrics])
     # print(f"\nAverage accuracy across folds: {avg_acc:.4f} ± {std_acc:.4f}")
+    model_save_path = os.path.join(
+        model_dir, f"final_model_fold{fold + 1}_{timestamp_fold}.h5"
+    )
+    model.save(model_save_path)  # Save full model (architecture + weights)
 
+    print(f"Model saved to: {model_save_path}")
     print(f"\n🎉 Training completed successfully!")
     print(f"Trained {len(fold_models)} models across {n_folds} folds")
 
