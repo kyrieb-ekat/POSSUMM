@@ -183,7 +183,7 @@ class ManuscriptPreprocessor:
                 except Exception as e:
                     print(f"Error copying ambiguous sample {img}: {e}")
 
-    def normalize_images(self, target_size: Tuple[int, int] = (512, 512)) -> None:
+    def normalize_images(self, target_size: Tuple[int, int] = (224, 224)) -> None:
         """
         Normalize all images for consistent size and contrast.
 
@@ -605,8 +605,8 @@ class ManuscriptPreprocessor:
 
 def main():
     """Main entry point for preprocessing pipeline."""
-    dataset_dir = "/path/to/raw_dataset"
-    output_dir = "/path/to/output"
+    dataset_dir = "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/raw_dataset"
+    output_dir = "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/"
 
     preprocessor = ManuscriptPreprocessor(
         dataset_dir, output_dir, exclude_ambiguous=True
