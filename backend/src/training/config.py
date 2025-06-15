@@ -46,7 +46,13 @@ POSSUMM_ROOT = os.path.dirname(
 # THIS IS THE CRITICAL CHANGE:
 # This is the directory where your preprocessed data (train, val, test folders, and features_db.pkl) actually resides
 # This should match the 'output_dir' you set in preprocess.py's main() function.
-PROCESSED_DATA_ROOT = os.path.join(POSSUMM_ROOT, "dataset", "combined_dataset")
+PROCESSED_DATA_ROOT = os.path.join(
+    POSSUMM_ROOT,
+    "dataset",
+    "global_dataset",
+    "cropped_raw",  # as necessary for testing, alternate ("global_dataset") and
+    # ("local_dataset") as necessary; "cropped_raw" used for both for consistency
+)
 
 
 # Directories for the processed dataset splits
