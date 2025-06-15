@@ -1,0 +1,8 @@
+POSSUMM Training Summary - 20250615_130018
+==================================================
+Architecture: resnet50
+Classes: 4 (st_gall, hispanic, beneventan, square)
+K-folds: 3
+Epochs: 10
+Features DB samples: 248
+Models trained: 3

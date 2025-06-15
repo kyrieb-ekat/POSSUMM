@@ -239,6 +239,9 @@ def train_dual_pathway_with_kfold(
     custom_batch_size: Optional[int] = None,
     num_classes: int = 4,
 ) -> List[tf.keras.Model]:
+    dataset_type = (
+        "global" if "global_dataset" in config.PROCESSED_DATA_ROOT else "local"
+    )
     print(f"Training with {num_classes} classes (ambiguous excluded)")
 
     if custom_batch_size:
@@ -461,10 +464,11 @@ def train_dual_pathway_with_kfold(
             ),
             ModelCheckpoint(
                 os.path.join(
-                    model_dir, f"model_fold{fold + 1}_{timestamp_fold}.weights.h5"
+                    model_dir,
+                    f"{dataset_type}_model_fold{fold + 1}_{timestamp_fold}.weights.h5",
                 ),
-                monitor="val_loss",
-                save_best_only=True,
+                monitor="val_loss",  # ✅ These parameters need to be INSIDE ModelCheckpoint
+                save_best_only=True,  # ✅ Not after the closing parenthesis
                 save_weights_only=True,
                 verbose=1,
                 mode="min",
@@ -472,7 +476,8 @@ def train_dual_pathway_with_kfold(
             ),
             TensorBoard(
                 log_dir=os.path.join(
-                    config.LOGS_DIR, f"fold{fold + 1}_{timestamp_fold}"
+                    config.LOGS_DIR,
+                    f"{dataset_type}_fold{fold + 1}_{timestamp_fold}",  # Also add dataset_type here
                 ),
                 histogram_freq=1,
             ),
@@ -483,7 +488,6 @@ def train_dual_pathway_with_kfold(
             ),
             PerformanceCallback(),
         ]
-
         model.compile(
             optimizer=tf.keras.optimizers.Adam(
                 learning_rate=learning_rate,
@@ -509,6 +513,9 @@ def train_dual_pathway_with_kfold(
         # FIXED FINE-TUNING SECTION
         if fine_tuning:
             # Access backbone through the document model
+            print(f"Model attributes: {dir(model)}")
+            print(f"Has document_model: {hasattr(model, 'document_model')}")
+            print(f"Has document_pathway: {hasattr(model, 'document_pathway')}")
             backbone = model.document_model.backbone
 
             print(f"\nStarting fine-tuning phase 1 for fold {fold + 1}...")
@@ -660,21 +667,58 @@ def main():
         default=3,
         help="Fine-tuning epochs",
     )
+    parser.add_argument(
+        "--dataset_type",
+        default="global",
+        choices=["global", "local"],
+        help="Dataset type (global or local)",
+    )
 
     args = parser.parse_args()
+
+    # Configure paths based on dataset type
+    if args.dataset_type == "global":
+        data_root = os.path.join(
+            config.POSSUMM_ROOT, "dataset", "global_dataset", "cropped_raw"
+        )
+        expected_features = 10
+    else:  # local
+        data_root = os.path.join(
+            config.POSSUMM_ROOT, "dataset", "local_dataset", "cropped_raw"
+        )
+        expected_features = 8
+
+    # Validate dataset exists
+    if not os.path.exists(data_root):
+        print(f"❌ Dataset not found: {data_root}")
+        print(f"Make sure you've run preprocessing for {args.dataset_type} dataset")
+        sys.exit(1)
+
+    # Override config paths
+    config.PROCESSED_DATA_ROOT = data_root
+    config.TRAIN_DIR = os.path.join(data_root, "train")
+    config.VAL_DIR = os.path.join(data_root, "validation")
+    config.TEST_DIR = os.path.join(data_root, "test")
+    config.FEATURES_DB_PATH = os.path.join(data_root, "features_db.pkl")
+
+    # Update model/log naming
+    dataset_type = args.dataset_type
 
     print("POSSUMM Dual Pathway Training")
     print("=" * 50)
     print(f"Training configuration:")
+    print(f"  Dataset type: {args.dataset_type}")  # ✅ ADD THIS LINE
+    print(f"  Data root: {data_root}")  # ✅ ADD THIS LINE
     print(f"  Architecture: {args.architecture}")
     print(f"  Number of classes: {args.num_classes}")
     print(f"  K-folds: {args.n_folds}")
     print(f"  Epochs: {args.epochs}")
     print(f"  Learning rate: {args.learning_rate}")
     print(f"  Fine-tuning: {args.fine_tuning}")
+    print(f"  Expected features: {expected_features}")  # ✅ ADD THIS LINE
 
     # Load features database
-    features_path = os.path.join(config.OUTPUT_DIR, "features_db.pkl")
+    features_path = config.FEATURES_DB_PATH
     features_db = None
     if os.path.exists(features_path):
         with open(features_path, "rb") as f:

@@ -1,4 +1,8 @@
 """
+USE WORKING_DUAL_PATHWAY.PY
+
+
+
 Dual Pathway Model Architecture for Medieval Manuscript Classification
 
 This module implements a dual-pathway Siamese-style neural network that combines:
