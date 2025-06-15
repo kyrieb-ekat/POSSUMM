@@ -1,10 +1,4 @@
-# dual_pathway - tf
-# AKA working_dual_pathway.py
-"""
-WORKING Dual Pathway Model - No TensorFlow operations that cause issues.
-"""
-
-from typing import List, Optional, Tuple
+from typing import Optional, Tuple
 
 import tensorflow as tf
 from tensorflow.keras.applications import ResNet50
@@ -16,183 +10,107 @@ from tensorflow.keras.layers import (
     GlobalAveragePooling2D,
     Input,
 )
-from tensorflow.keras.models import Model
-from tensorflow.keras.regularizers import l2
 
 
 def create_dual_pathway_model(
-    architecture: str = "resnet50",
-    use_features: bool = True,
-    num_features: int = 6,
-    num_classes: int = 4,
-    input_shape: Tuple[int, int, int] = (224, 224, 3),
-    feature_names: Optional[List[str]] = None,
-    dropout_rate: float = 0.3,
-) -> Model:
+    architecture: str,
+    use_features: bool,
+    num_features: Optional[int],
+    num_classes: int,
+    input_shape: Tuple[int, int, int],
+) -> tf.keras.Model:
     """
-    Create working dual-pathway model with no TensorFlow operation issues.
+    Creates a dual-pathway model combining a CNN for image data
+    and a dense network for numerical features.
+
+    Args:
+        architecture (str): The CNN architecture to use (e.g., 'resnet50').
+        use_features (bool): Whether to include the feature pathway.
+        num_features (Optional[int]): The dimension of the numerical feature vector.
+                                      Required if use_features is True.
+                                      If 0, the feature pathway will effectively be skipped.
+        num_classes (int): The number of output classes.
+        input_shape (Tuple[int, int, int]): The shape of the image input (height, width, channels).
+
+    Returns:
+        tf.keras.Model: The compiled dual-pathway Keras model.
     """
 
-    print(f"Creating WORKING dual-pathway model:")
-    print(f"  Architecture: {architecture}")
-    print(f"  Use features: {use_features}")
-    print(f"  Input shape: {input_shape}")
-    print(f"  Number of classes: {num_classes}")
-    print(f"  Number of features: {num_features if use_features else 'N/A'}")
-
-    # Image input
+    # --- Image Pathway ---
     image_input = Input(shape=input_shape, name="image_input")
 
-    # Document pathway (CNN backbone)
-    backbone = ResNet50(
-        weights="imagenet",
-        include_top=False,
-        input_tensor=image_input,
-        pooling=None,
-    )
-    backbone.trainable = False  # Start frozen
-
-    # Global average pooling
-    pooled_features = GlobalAveragePooling2D(name="document_global_pool")(
-        backbone.output
-    )
-
-    # Document feature processing
-    doc_features = Dense(
-        512, activation="relu", kernel_regularizer=l2(0.001), name="document_dense_1"
-    )(pooled_features)
-    doc_features = BatchNormalization(name="document_bn_1")(doc_features)
-    doc_features = Dropout(0.3, name="document_dropout_1")(doc_features)
-
-    doc_features = Dense(
-        256, activation="relu", kernel_regularizer=l2(0.001), name="document_dense_2"
-    )(doc_features)
-    doc_features = BatchNormalization(name="document_bn_2")(doc_features)
-    doc_features = Dropout(0.2, name="document_dropout_2")(doc_features)
-
-    # Final document embedding
-    document_embedding = Dense(128, activation="relu", name="document_embedding")(
-        doc_features
-    )
-
-    if use_features:
-        # Feature input for neume pathway
-        feature_input = Input(shape=(num_features,), name="feature_input")
-
-        # Neume feature processing
-        neume_features = Dense(
-            64, activation="relu", kernel_regularizer=l2(0.001), name="neume_dense_1"
-        )(feature_input)
-        neume_features = BatchNormalization(name="neume_bn_1")(neume_features)
-        neume_features = Dropout(0.2, name="neume_dropout_1")(neume_features)
-
-        neume_features = Dense(
-            32, activation="relu", kernel_regularizer=l2(0.001), name="neume_dense_2"
-        )(neume_features)
-        neume_features = BatchNormalization(name="neume_bn_2")(neume_features)
-        neume_features = Dropout(0.1, name="neume_dropout_2")(neume_features)
-
-        # Final neume embedding
-        neume_embedding = Dense(64, activation="relu", name="neume_embedding")(
-            neume_features
+    if architecture.lower() == "resnet50":
+        # Instantiate ResNet50 without pooling here.
+        # We'll add GlobalAveragePooling2D explicitly as a separate layer.
+        base_cnn_model = ResNet50(
+            include_top=False,
+            weights="imagenet",
+            input_tensor=image_input,  # Use image_input as the direct input to ResNet50
+            pooling=None,  # <--- Set pooling to None here
+            name="resnet50_backbone",  # <--- This is the crucial name for retrieval
         )
-
-        # SIMPLE FUSION - just concatenate the embeddings
-        fused_features = Concatenate(name="fusion_concat")(
-            [document_embedding, neume_embedding]
-        )
-
-        # Process combined features
-        fused_features = Dense(
-            256, activation="relu", kernel_regularizer=l2(0.001), name="fusion_dense_1"
-        )(fused_features)
-        fused_features = BatchNormalization(name="fusion_bn_1")(fused_features)
-        fused_features = Dropout(0.3, name="fusion_dropout_1")(fused_features)
-
-        fused_features = Dense(
-            128, activation="relu", kernel_regularizer=l2(0.001), name="fusion_dense_2"
-        )(fused_features)
-        fused_features = BatchNormalization(name="fusion_bn_2")(fused_features)
-        fused_features = Dropout(0.2, name="fusion_dropout_2")(fused_features)
-
-        # Model inputs include both image and features
-        model_inputs = [image_input, feature_input]
-
-        print("  Using dual-pathway architecture with simple fusion")
-
+    # elif architecture.lower() == "vgg16":
+    #     base_cnn_model = VGG16(
+    #         include_top=False,
+    #         weights="imagenet",
+    #         input_tensor=image_input,
+    #         pooling=None, # Set pooling to None
+    #         name="vgg16_backbone"
+    #     )
     else:
-        # Single pathway - just document features
-        fused_features = document_embedding
+        raise ValueError(f"Unsupported architecture: {architecture}")
 
-        # Add some processing for single pathway
-        fused_features = Dense(
-            256,
-            activation="relu",
-            kernel_regularizer=l2(0.001),
-            name="single_pathway_dense",
-        )(fused_features)
-        fused_features = BatchNormalization(name="single_pathway_bn")(fused_features)
-        fused_features = Dropout(dropout_rate, name="single_pathway_dropout")(
-            fused_features
+    # Freeze the base CNN model for initial training
+    base_cnn_model.trainable = False
+
+    # Apply global average pooling *after* the base CNN model
+    # This creates a distinct pooling layer that consolidates the features.
+    x_image = base_cnn_model.output  # Get the output tensor from the base_cnn_model
+    image_features = GlobalAveragePooling2D(name="image_global_average_pooling")(
+        x_image
+    )
+
+    # --- Feature Pathway ---
+    feature_input = None
+    x_features = None
+    if use_features and num_features and num_features > 0:
+        feature_input = Input(shape=(num_features,), name="feature_input")
+        # Add dense layers for features
+        x_features = Dense(256, activation="relu", name="features_dense_1")(
+            feature_input
         )
+        x_features = BatchNormalization(name="features_bn_1")(x_features)
+        x_features = Dropout(0.5, name="features_dropout_1")(x_features)
+        x_features = Dense(128, activation="relu", name="features_dense_2")(x_features)
+        x_features = BatchNormalization(name="features_bn_2")(x_features)
+        x_features = Dropout(0.5, name="features_dropout_2")(x_features)
 
-        model_inputs = image_input
-        print("  Using single document pathway")
+    # --- Combining Pathways and Classification Head ---
+    inputs_list = [image_input]  # Always start with image input
 
-    # Final classification layers
-    classification_features = Dense(
-        64,
-        activation="relu",
-        kernel_regularizer=l2(0.001),
-        name="classification_dense_1",
-    )(fused_features)
-    classification_features = BatchNormalization(name="classification_bn_1")(
-        classification_features
+    if use_features and num_features and num_features > 0:
+        # If features are used, concatenate image features and processed numerical features
+        combined_features = Concatenate(name="combined_features")(
+            [image_features, x_features]
+        )
+        inputs_list.append(feature_input)  # Add feature input to the list
+    else:
+        # If no features, the image features alone go to the classification head
+        combined_features = image_features
+
+    # Add classification head
+    x = Dense(512, activation="relu", name="classification_dense_1")(combined_features)
+    x = BatchNormalization(name="classification_bn_1")(x)
+    x = Dropout(0.5, name="classification_dropout_1")(x)
+    x = Dense(256, activation="relu", name="classification_dense_2")(x)
+    x = BatchNormalization(name="classification_bn_2")(x)
+    x = Dropout(0.5, name="classification_dropout_2")(x)
+
+    predictions = Dense(num_classes, activation="softmax", name="predictions")(x)
+
+    # Create the model with appropriate inputs (list for dual, single for image only)
+    model = tf.keras.Model(
+        inputs=inputs_list, outputs=predictions, name="dual_pathway_classifier"
     )
-    classification_features = Dropout(dropout_rate, name="classification_dropout_1")(
-        classification_features
-    )
-
-    classification_features = Dense(
-        32,
-        activation="relu",
-        kernel_regularizer=l2(0.001),
-        name="classification_dense_2",
-    )(classification_features)
-    classification_features = BatchNormalization(name="classification_bn_2")(
-        classification_features
-    )
-    classification_features = Dropout(
-        dropout_rate / 2, name="classification_dropout_2"
-    )(classification_features)
-
-    # Final output layer
-    predictions = Dense(num_classes, activation="softmax", name="predictions")(
-        classification_features
-    )
-
-    # Create the complete model
-    model = Model(
-        inputs=model_inputs,
-        outputs=predictions,
-        name="working_dual_pathway_classifier",
-    )
-
-    print(f"✅ Model created successfully!")
-    print(f"Total parameters: {model.count_params():,}")
 
     return model
-
-
-if __name__ == "__main__":
-    # Test the model
-    print("Testing working dual-pathway model...")
-
-    model = create_dual_pathway_model(use_features=True, num_classes=4)
-
-    model.compile(
-        optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"]
-    )
-
-    print("✅ Model compilation successful!")
-    print("This model will definitely work!")
