@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 print("Overriding config for 4-class testing...")
 
 # Update paths to point to test data
-config.DATASET_DIR = "/Users/ekaterina/documents/possumm/backend/dataset/test_output"
+config.DATASET_DIR = "/Users/kyriebouressa/documents/possumm/backend/dataset/test_output"
 config.TRAIN_DIR = os.path.join(config.DATASET_DIR, "train")
 config.VAL_DIR = os.path.join(config.DATASET_DIR, "validation")
 config.TEST_DIR = os.path.join(config.DATASET_DIR, "test")
