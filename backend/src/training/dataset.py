@@ -707,8 +707,8 @@ if __name__ == "__main__":
 
     # Test directory verification
     test_dirs = [
-        "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/train",
-        "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/validation",
+        "/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/train",
+        "/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/validation",
     ]
 
     print("\n📁 Testing directory verification...")
