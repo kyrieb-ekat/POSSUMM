@@ -1,0 +1,55 @@
+POSSUMM MODEL ANALYSIS COMPREHENSIVE REPORT
+==================================================
+
+📊 MODEL PERFORMANCE SUMMARY
+------------------------------
+fold1_20250619_184048_best:
+  Accuracy: 0.6176
+  Mean Confidence: 0.4307
+  Std Confidence: 0.0902
+
+fold2_20250619_184048_best:
+  Accuracy: 0.9020
+  Mean Confidence: 0.4141
+  Std Confidence: 0.1196
+
+🎯 DETAILED CLASSIFICATION REPORT (Best Model)
+----------------------------------------
+              precision    recall  f1-score   support
+
+     st_gall     1.0000    0.7727    0.8718        22
+    hispanic     0.9375    0.8333    0.8824        18
+  beneventan     0.7647    0.8667    0.8125        15
+      square     0.9038    1.0000    0.9495        47
+
+    accuracy                         0.9020       102
+   macro avg     0.9015    0.8682    0.8790       102
+weighted avg     0.9101    0.9020    0.9007       102
+
+
+🔍 MISCLASSIFICATION ANALYSIS
+------------------------------
+st_gall:
+  Misclassifications: 5/22 (22.73%)
+  Most confused with: {'beneventan': 3, 'square': 2}
+
+hispanic:
+  Misclassifications: 3/18 (16.67%)
+  Most confused with: {'square': 2, 'beneventan': 1}
+
+beneventan:
+  Misclassifications: 2/15 (13.33%)
+  Most confused with: {'square': 1, 'hispanic': 1}
+
+square:
+  Misclassifications: 0/47 (0.00%)
+
+📈 RECOMMENDATIONS FOR MODEL IMPROVEMENT
+----------------------------------------
+Based on the analysis above:
+
+📈 MODERATE: Good but improvable accuracy
+  - Fine-tune hyperparameters
+  - Experiment with ensemble methods
+  - Add more diverse training data
+
