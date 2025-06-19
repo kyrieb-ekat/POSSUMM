@@ -104,7 +104,7 @@ def find_datasets():
         "../dataset/local_dataset/train",
         "./dataset/train",
         "../../../dataset/train",
-        "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/train",
+        "/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/train",
     ]
 
     found_datasets = []
@@ -139,7 +139,7 @@ def find_features_db():
         "../dataset/local_dataset/features_db.pkl",
         "./dataset/features_db.pkl",
         "../../../dataset/features_db.pkl",
-        "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/features_db.pkl",
+        "/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/features_db.pkl",
     ]
 
     found_features = []

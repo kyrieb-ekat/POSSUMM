@@ -49,7 +49,7 @@ def validate_test_environment():
     dataset_dirs = [
         "../dataset/global_dataset/train",
         "../dataset/local_dataset/train",
-        "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/train",
+        "/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/train",
         "./test_data/train",
     ]
 
@@ -73,7 +73,7 @@ def validate_test_environment():
     features_files = [
         "../dataset/global_dataset/features_db.pkl",
         "../dataset/local_dataset/features_db.pkl",
-        "/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/features_db.pkl",
+        "/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/features_db.pkl",
         "./test_data/features_db.pkl",
     ]
 

@@ -13,8 +13,8 @@ paths_to_add = [
     os.path.join(current_dir, "..", "src", "training"),
     os.path.join(current_dir, "..", "..", "training"),
     os.path.join(current_dir, "..", "..", "src", "training"),
-    "/Users/ekaterina/Documents/POSSUMM/backend/src/training",
-    "/Users/ekaterina/Documents/POSSUMM/backend/training",
+    "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training",
+    "/Users/kyriebouressa/Documents/POSSUMM/backend/training",
 ]
 
 for path in paths_to_add:

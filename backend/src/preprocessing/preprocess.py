@@ -984,13 +984,13 @@ def main():
     parser.add_argument(
         "--dataset_dir",
         type=str,
-        default="/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/raw_dataset",
+        default="/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/raw_dataset",
         help="Path to raw dataset directory",
     )
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="/Users/ekaterina/Documents/POSSUMM/backend/dataset/combined_dataset/",
+        default="/Users/kyriebouressa/Documents/POSSUMM/backend/dataset/combined_dataset/",
         help="Path to output directory",
     )
 
