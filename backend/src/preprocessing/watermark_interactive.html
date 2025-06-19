@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manuscript Watermark Removal Tool</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .controls {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: inline-block;
+            width: 150px;
+            font-weight: bold;
+        }
+        input[type="range"] {
+            width: 200px;
+            margin: 0 10px;
+        }
+        input[type="file"] {
+            margin-bottom: 10px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .image-container {
+            display: flex;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .image-box {
+            flex: 1;
+            text-align: center;
+        }
+        .image-box h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        canvas {
+            max-width: 100%;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .progress {
+            margin: 10px 0;
+            font-weight: bold;
+            color: #007bff;
+        }
+        .color-preview {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 1px solid #000;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Manuscript Watermark Removal Tool</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="fileInput">Select Image:</label>
+                <input type="file" id="fileInput" accept="image/*">
+            </div>
+            
+            <div class="control-group">
+                <label for="toleranceSlider">Color Tolerance:</label>
+                <input type="range" id="toleranceSlider" min="5" max="50" value="20">
+                <span id="toleranceValue">20</span>
+                <small>(How similar colors need to be to the target)</small>
+            </div>
+            
+            <div class="control-group">
+                <label for="methodSelect">Replacement Method:</label>
+                <select id="methodSelect">
+                    <option value="nearest">Nearest Color</option>
+                    <option value="interpolate" selected>4-Direction Interpolation</option>
+                    <option value="average">Average (Original)</option>
+                    <option value="selective">Selective (Preserve Details)</option>
+                </select>
+                <small>(How to replace watermark pixels)</small>
+            </div>
+            
+            <div class="control-group">
+                <label for="edgeThreshold">Edge Protection:</label>
+                <input type="range" id="edgeThreshold" min="10" max="100" value="30">
+                <span id="edgeValue">30</span>
+                <small>(Higher = more detail preservation)</small>
+            </div>
+            
+            <div class="control-group">
+                <label>Target Color:</label>
+                <span>(153, 145, 132)</span>
+                <div class="color-preview" style="background-color: rgb(153, 145, 132);"></div>
+                <small>Gray watermark color identified in your analysis</small>
+            </div>
+            
+            <button onclick="processImage()">Remove Watermark</button>
+            <button onclick="downloadResult()">Download Result</button>
+        </div>
+        
+        <div class="progress" id="progress"></div>
+        
+        <div class="image-container">
+            <div class="image-box">
+                <h3>Original Image</h3>
+                <canvas id="originalCanvas"></canvas>
+            </div>
+            <div class="image-box">
+                <h3>Processed Image</h3>
+                <canvas id="processedCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let originalImageData = null;
+        let processedImageData = null;
+        
+        // Target watermark color (153, 145, 132)
+        const TARGET_COLOR = {r: 153, g: 145, b: 132};
+        
+        // Update slider values
+        document.getElementById('toleranceSlider').addEventListener('input', function() {
+            document.getElementById('toleranceValue').textContent = this.value;
+        });
+        
+        document.getElementById('edgeThreshold').addEventListener('input', function() {
+            document.getElementById('edgeValue').textContent = this.value;
+        });
+        
+        // Handle file input
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                loadImage(file);
+            }
+        });
+        
+        function loadImage(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('originalCanvas');
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Set canvas size
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    
+                    // Draw image
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Store original image data
+                    originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    
+                    document.getElementById('progress').textContent = 'Image loaded successfully!';
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        function colorDistance(c1, c2) {
+            // Euclidean distance in RGB space
+            return Math.sqrt(
+                Math.pow(c1.r - c2.r, 2) + 
+                Math.pow(c1.g - c2.g, 2) + 
+                Math.pow(c1.b - c2.b, 2)
+            );
+        }
+        
+        function isWatermarkPixel(r, g, b, tolerance) {
+            const pixelColor = {r: r, g: g, b: b};
+            return colorDistance(pixelColor, TARGET_COLOR) <= tolerance;
+        }
+        
+        function calculateLocalVariance(imageData, x, y, radius = 3) {
+            const width = imageData.width;
+            const height = imageData.height;
+            const data = imageData.data;
+            
+            const colors = [];
+            
+            for (let dy = -radius; dy <= radius; dy++) {
+                for (let dx = -radius; dx <= radius; dx++) {
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                        const idx = (ny * width + nx) * 4;
+                        const r = data[idx];
+                        const g = data[idx + 1];
+                        const b = data[idx + 2];
+                        colors.push({r, g, b});
+                    }
+                }
+            }
+            
+            if (colors.length === 0) return 0;
+            
+            // Calculate average
+            const avg = colors.reduce((acc, c) => ({
+                r: acc.r + c.r,
+                g: acc.g + c.g,
+                b: acc.b + c.b
+            }), {r: 0, g: 0, b: 0});
+            
+            avg.r /= colors.length;
+            avg.g /= colors.length;
+            avg.b /= colors.length;
+            
+            // Calculate variance
+            const variance = colors.reduce((acc, c) => {
+                return acc + Math.pow(c.r - avg.r, 2) + Math.pow(c.g - avg.g, 2) + Math.pow(c.b - avg.b, 2);
+            }, 0) / colors.length;
+            
+            return Math.sqrt(variance);
+        }
+        
+        function isInTextOrDetailArea(imageData, x, y, edgeThreshold) {
+            // Check if this pixel is likely part of text or important detail
+            const variance = calculateLocalVariance(imageData, x, y, 2);
+            return variance > edgeThreshold;
+        }
+        
+        function isIsolatedWatermarkPixel(imageData, x, y, tolerance) {
+            const width = imageData.width;
+            const height = imageData.height;
+            const data = imageData.data;
+            
+            // Count watermark neighbors in 3x3 area
+            let watermarkNeighbors = 0;
+            let totalNeighbors = 0;
+            
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue; // Skip center pixel
+                    
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                        const idx = (ny * width + nx) * 4;
+                        const r = data[idx];
+                        const g = data[idx + 1];
+                        const b = data[idx + 2];
+                        
+                        totalNeighbors++;
+                        if (isWatermarkPixel(r, g, b, tolerance)) {
+                            watermarkNeighbors++;
+                        }
+                    }
+                }
+            }
+            
+            // If most neighbors are also watermark pixels, it's likely a watermark area
+            return totalNeighbors > 0 && (watermarkNeighbors / totalNeighbors) > 0.3;
+        }
+        
+        function findNearestNonWatermarkColor(imageData, x, y, tolerance) {
+            const width = imageData.width;
+            const height = imageData.height;
+            const data = imageData.data;
+            
+            // Search in expanding rings around the pixel
+            for (let radius = 1; radius < Math.min(width, height) / 2; radius++) {
+                const candidates = [];
+                
+                // Check pixels in a ring at this radius
+                for (let dy = -radius; dy <= radius; dy++) {
+                    for (let dx = -radius; dx <= radius; dx++) {
+                        // Only check pixels on the edge of the ring
+                        if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
+                        
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        
+                        if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                            const idx = (ny * width + nx) * 4;
+                            const r = data[idx];
+                            const g = data[idx + 1];
+                            const b = data[idx + 2];
+                            
+                            // Only include non-watermark pixels
+                            if (!isWatermarkPixel(r, g, b, tolerance)) {
+                                const distance = Math.sqrt(dx*dx + dy*dy);
+                                candidates.push({
+                                    r, g, b, 
+                                    distance: distance,
+                                    x: nx, y: ny
+                                });
+                            }
+                        }
+                    }
+                }
+                
+                if (candidates.length > 0) {
+                    // Return the closest non-watermark color
+                    candidates.sort((a, b) => a.distance - b.distance);
+                    return {r: candidates[0].r, g: candidates[0].g, b: candidates[0].b};
+                }
+            }
+            
+            // Fallback to parchment color
+            return {r: 230, g: 224, b: 208};
+        }
+        
+        function getInterpolatedColor(imageData, x, y, tolerance) {
+            const width = imageData.width;
+            const height = imageData.height;
+            const data = imageData.data;
+            
+            // Get 4-directional neighbors first (faster)
+            const directions = [
+                {dx: -1, dy: 0}, // left
+                {dx: 1, dy: 0},  // right
+                {dx: 0, dy: -1}, // up
+                {dx: 0, dy: 1}   // down
+            ];
+            
+            const validNeighbors = [];
+            
+            for (const dir of directions) {
+                const nx = x + dir.dx;
+                const ny = y + dir.dy;
+                
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                    const idx = (ny * width + nx) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+                    
+                    if (!isWatermarkPixel(r, g, b, tolerance)) {
+                        validNeighbors.push({r, g, b});
+                    }
+                }
+            }
+            
+            if (validNeighbors.length > 0) {
+                // Use the first valid neighbor (closest)
+                return validNeighbors[0];
+            }
+            
+            // Fallback to radial search
+            return findNearestNonWatermarkColor(imageData, x, y, tolerance);
+        }
+        
+        function processImage() {
+            if (!originalImageData) {
+                alert('Please load an image first!');
+                return;
+            }
+            
+            document.getElementById('progress').textContent = 'Processing image...';
+            
+            const tolerance = parseInt(document.getElementById('toleranceSlider').value);
+            const method = document.getElementById('methodSelect').value;
+            const edgeThreshold = parseInt(document.getElementById('edgeThreshold').value);
+            
+            // Create a copy of the original image data
+            const processedCanvas = document.getElementById('processedCanvas');
+            const ctx = processedCanvas.getContext('2d');
+            processedCanvas.width = originalImageData.width;
+            processedCanvas.height = originalImageData.height;
+            
+            // Create working copy
+            const workingImageData = ctx.createImageData(originalImageData.width, originalImageData.height);
+            workingImageData.data.set(originalImageData.data);
+            
+            const width = workingImageData.width;
+            const height = workingImageData.height;
+            const data = workingImageData.data;
+            
+            let watermarkPixelsFound = 0;
+            let pixelsProcessed = 0;
+            
+            // First pass: identify watermark pixels with smart filtering
+            const watermarkMask = new Array(width * height).fill(false);
+            
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const idx = (y * width + x) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+                    
+                    if (isWatermarkPixel(r, g, b, tolerance)) {
+                        if (method === 'selective') {
+                            // Only mark as watermark if:
+                            // 1. Not in a high-detail area (text/lines)
+                            // 2. Has watermark neighbors (not isolated)
+                            if (!isInTextOrDetailArea(originalImageData, x, y, edgeThreshold) && 
+                                isIsolatedWatermarkPixel(originalImageData, x, y, tolerance)) {
+                                watermarkMask[y * width + x] = true;
+                                watermarkPixelsFound++;
+                            }
+                        } else {
+                            watermarkMask[y * width + x] = true;
+                            watermarkPixelsFound++;
+                        }
+                    }
+                }
+            }
+            
+            // Second pass: replace watermark pixels
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const idx = (y * width + x) * 4;
+                    
+                    if (watermarkMask[y * width + x]) {
+                        let replacement;
+                        
+                        if (method === 'nearest') {
+                            replacement = findNearestNonWatermarkColor(originalImageData, x, y, tolerance);
+                        } else if (method === 'interpolate' || method === 'selective') {
+                            replacement = getInterpolatedColor(originalImageData, x, y, tolerance);
+                        } else {
+                            // Average method (original approach)
+                            const neighbors = [];
+                            const kernelSize = 7;
+                            const halfKernel = Math.floor(kernelSize / 2);
+                            
+                            for (let dy = -halfKernel; dy <= halfKernel; dy++) {
+                                for (let dx = -halfKernel; dx <= halfKernel; dx++) {
+                                    const nx = x + dx;
+                                    const ny = y + dy;
+                                    
+                                    if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                                        const nIdx = (ny * width + nx) * 4;
+                                        const nr = originalImageData.data[nIdx];
+                                        const ng = originalImageData.data[nIdx + 1];
+                                        const nb = originalImageData.data[nIdx + 2];
+                                        
+                                        if (!isWatermarkPixel(nr, ng, nb, 15)) {
+                                            neighbors.push({r: nr, g: ng, b: nb});
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            if (neighbors.length > 0) {
+                                const sum = neighbors.reduce((acc, color) => ({
+                                    r: acc.r + color.r,
+                                    g: acc.g + color.g,
+                                    b: acc.b + color.b
+                                }), {r: 0, g: 0, b: 0});
+                                
+                                replacement = {
+                                    r: Math.round(sum.r / neighbors.length),
+                                    g: Math.round(sum.g / neighbors.length),
+                                    b: Math.round(sum.b / neighbors.length)
+                                };
+                            } else {
+                                replacement = {r: 230, g: 224, b: 208};
+                            }
+                        }
+                        
+                        data[idx] = replacement.r;
+                        data[idx + 1] = replacement.g;
+                        data[idx + 2] = replacement.b;
+                        // Alpha stays the same
+                        
+                        pixelsProcessed++;
+                    }
+                }
+            }
+            
+            // Draw the processed image
+            ctx.putImageData(workingImageData, 0, 0);
+            processedImageData = workingImageData;
+            
+            document.getElementById('progress').textContent = 
+                `Processing complete! Found and replaced ${watermarkPixelsFound} watermark pixels.`;
+        }
+        
+        function downloadResult() {
+            if (!processedImageData) {
+                alert('Please process an image first!');
+                return;
+            }
+            
+            const canvas = document.getElementById('processedCanvas');
+            const link = document.createElement('a');
+            link.download = 'watermark_removed.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+    </script>
+</body>
+</html>

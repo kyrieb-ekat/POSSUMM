@@ -1,0 +1,27 @@
+POSSUMM Multi-Scale Evaluation Summary
+==================================================
+
+Evaluation Date: 2025-06-15 16:35:13
+Test Samples: 12
+Confidence Threshold: 0.65
+Classes: St. Gall, Hispanic, Beneventan, Square
+
+Model Performance Summary:
+------------------------------
+Global Specialist:      0.167
+Local Specialist:       0.250
+Fusion System:          0.000
+Hierarchical Ensemble:  0.000
+
+Best Performing Model: Local Specialist (0.250)
+
+Fusion System Analysis:
+-------------------------
+
+Recommendations:
+---------------
+• Overall accuracy is below 80% - consider additional training
+• Fusion system not outperforming specialists - review fusion architecture
+• Low disambiguation rate (0.0%) - consider raising confidence threshold
+
+Detailed results and visualizations available in the evaluation directory.
