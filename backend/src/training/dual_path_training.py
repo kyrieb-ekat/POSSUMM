@@ -13,6 +13,7 @@ import argparse
 import os
 import pickle
 import time
+import gpu_utils
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union

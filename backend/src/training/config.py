@@ -4,6 +4,7 @@ import os
 import sys
 from typing import Any, Dict, List, Tuple, Union
 
+POSSUMM_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # --- Core Parameters ---
 IMAGE_SIZE = (224, 224)
 NUM_CLASSES = 4  # Excluding ambiguous class
@@ -64,7 +65,8 @@ def configure_for_dataset_type(dataset_type):
     global DATASET_TYPE, PROCESSED_DATA_ROOT, TRAIN_DIR, VAL_DIR, TEST_DIR, FEATURES_DB_PATH
     global MODELS_DIR, LOGS_DIR, VISUALIZATION_DIR, OUTPUT_DIR
     global FEATURE_NAMES, EXPECTED_FEATURE_DIM
-    
+    global POSSUMM_ROOT
+
     DATASET_TYPE = dataset_type
     print(f"🔧 Configuring for {dataset_type} dataset...")
     
@@ -165,7 +167,7 @@ CLASS_DESCRIPTIONS = {
 # --- Training Parameters (Optimized for M4 Mac Mini) ---
 NUM_FOLDS = 5
 EPOCHS = 50  # Full training run
-LEARNING_RATE = 0.0001
+LEARNING_RATE = 0.0002 #increased from .0001
 MIN_SAMPLES_PER_CLASS = 50
 
 # Early stopping - you wanted 10 patience, which is perfect for 50 epochs
@@ -186,15 +188,13 @@ VALIDATION_FREQUENCY = 2  # Validate every 2 epochs (faster training)
 def load_from_env():
     """Update configuration from environment variables."""
     global BATCH_SIZE, EPOCHS, LEARNING_RATE, DATASET_TYPE, PROCESSED_DATA_ROOT
+    global TRAIN_DIR, VAL_DIR, TEST_DIR, FEATURES_DB_PATH
     
     if "POSSUMM_DATASET_TYPE" in os.environ:
         requested_type = os.environ["POSSUMM_DATASET_TYPE"].lower()
         if requested_type in ['global', 'local']:
-            DATASET_TYPE = requested_type
-            PROCESSED_DATA_ROOT = os.path.join(
-                POSSUMM_ROOT, "dataset", f"{DATASET_TYPE}_dataset", "cropped_raw"
-            )
-            print(f"🔄 Environment override: Using {DATASET_TYPE} dataset")
+            configure_for_dataset_type(requested_type)
+            print(f"🔄 Environment override: Using {requested_type} dataset")
     
     if "POSSUMM_BATCH_SIZE" in os.environ:
         BATCH_SIZE = int(os.environ["POSSUMM_BATCH_SIZE"])
@@ -204,6 +204,8 @@ def load_from_env():
         
     if "POSSUMM_LEARNING_RATE" in os.environ:
         LEARNING_RATE = float(os.environ["POSSUMM_LEARNING_RATE"])
+
+    print("Configuration loaded.")
 
 # --- Validation Function ---
 def validate_config():
