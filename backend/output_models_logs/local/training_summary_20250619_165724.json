@@ -1,0 +1,48 @@
+{
+  "config": {
+    "dataset_type": "local",
+    "architecture": "resnet50",
+    "epochs": 2,
+    "learning_rate": 0.0001,
+    "n_folds": 2,
+    "batch_size": 32
+  },
+  "results": [
+    {
+      "fold": 1,
+      "training_time": 95.33648729324341,
+      "epochs_completed": 2,
+      "final_train_loss": 1.8071072101593018,
+      "final_train_accuracy": 0.7530708312988281,
+      "final_val_loss": 1.8596519231796265,
+      "final_val_accuracy": 0.825505793094635,
+      "best_val_accuracy": 0.825505793094635,
+      "class_weights": {
+        "0": 1.002883928121893,
+        "1": 1.0,
+        "2": 1.001438849665036,
+        "3": 1.0007186490327473
+      },
+      "train_samples": 5558,
+      "val_samples": 5558
+    },
+    {
+      "fold": 2,
+      "training_time": 103.98507022857666,
+      "epochs_completed": 2,
+      "final_train_loss": 1.717924952507019,
+      "final_train_accuracy": 0.7835982441902161,
+      "final_val_loss": 1.9021525382995605,
+      "final_val_accuracy": 0.5903179049491882,
+      "best_val_accuracy": 0.5903179049491882,
+      "class_weights": {
+        "0": 1.00252207210141,
+        "1": 1.0,
+        "2": 1.0017995335772045,
+        "3": 1.0007186490327473
+      },
+      "train_samples": 5558,
+      "val_samples": 5558
+    }
+  ]
+}
