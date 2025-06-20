@@ -23,9 +23,16 @@ from working_dual_pathway import create_dual_pathway_model
 class POSSUMMAnalyzer:
     """Comprehensive analysis of POSSUMM model performance and dataset."""
     
-    def __init__(self, models_dir=".", output_dir="analysis_results"):
+    def __init__(self, models_dir=".", output_dir="analysis_results", force_dataset_type=None):
         self.models_dir = models_dir
         self.output_dir = output_dir
+        
+        # FIXED: Force configuration based on model type
+        if force_dataset_type:
+            config.configure_for_dataset_type(force_dataset_type)
+            print(f"🔧 Forced configuration to: {force_dataset_type}")
+            print(f"🔧 Feature dimension: {config.EXPECTED_FEATURE_DIM}")
+        
         self.class_names = config.CLASS_NAMES
         
         # Create output directory
@@ -35,8 +42,10 @@ class POSSUMMAnalyzer:
         os.makedirs(os.path.join(output_dir, "dataset_analysis"), exist_ok=True)
         
         print(f"📊 POSSUMM Analyzer initialized")
+        print(f"   Dataset type: {config.DATASET_TYPE}")
         print(f"   Output directory: {output_dir}")
         print(f"   Classes: {self.class_names}")
+        print(f"   Feature dimension: {config.EXPECTED_FEATURE_DIM}")
     
     def load_model_weights(self, weights_path):
         """Load a trained model with weights."""
@@ -642,42 +651,67 @@ class POSSUMMAnalyzer:
         
         print(f"   📄 Report saved: {report_path}")
 
+def detect_model_type(model_files):
+    """Detect whether models are global or local based on filenames."""
+    if any("global_model" in f for f in model_files):
+        return "global"
+    elif any("local_model" in f for f in model_files):
+        return "local"
+    else:
+        # Default to global if ambiguous
+        return "global"
+
 def main():
     """Main analysis function."""
     import argparse
     
     parser = argparse.ArgumentParser(description="Comprehensive POSSUMM Model Analysis")
-    parser.add_argument('--models_pattern', type=str, default="model_fold*_best.weights.h5",
+    parser.add_argument('--models_pattern', type=str, default="*model_fold*_best.weights.h5",
                        help='Pattern to match model files')
     parser.add_argument('--output_dir', type=str, default="analysis_results",
                        help='Output directory for analysis results')
     parser.add_argument('--max_models', type=int, default=5,
                        help='Maximum number of models to analyze')
+    parser.add_argument('--force_dataset_type', type=str, choices=['global', 'local'], default=None,
+                       help='Force dataset type (global=10 features, local=8 features)')
     
     args = parser.parse_args()
     
     print("🎯 POSSUMM COMPREHENSIVE MODEL ANALYSIS")
     print("=" * 50)
     
-    # Initialize analyzer
-    analyzer = POSSUMMAnalyzer(output_dir=args.output_dir)
-    
-    # Find model files
+    # Find model files - now catches both regular and global models
     model_files = []
     for file in os.listdir("."):
-        if "best.weights.h5" in file and "model_fold" in file:
+        # Updated pattern to match both "model_fold" and "global_model_fold"
+        if "best.weights.h5" in file and ("model_fold" in file or "global_model_fold" in file):
             model_files.append(file)
     
     model_files = sorted(model_files)[:args.max_models]
     
     if not model_files:
-        print("❌ No model files found! Expected pattern: model_fold*_best.weights.h5")
+        print("❌ No model files found!")
+        print("   Expected patterns:")
+        print("   - model_fold*_best.weights.h5 (regular models)")
+        print("   - global_model_fold*_best.weights.h5 (global models)")
         print("   Make sure you're in the directory with trained models")
         return
     
     print(f"📁 Found {len(model_files)} model files:")
     for f in model_files:
         print(f"   - {f}")
+    
+    # FIXED: Auto-detect model type and force correct configuration
+    if args.force_dataset_type:
+        force_type = args.force_dataset_type
+        print(f"🔧 Manual override: forcing {force_type} configuration")
+    else:
+        force_type = detect_model_type(model_files)
+        print(f"🔍 Auto-detected model type: {force_type}")
+        print(f"🔧 Forcing configuration to match model type")
+    
+    # Initialize analyzer with forced configuration
+    analyzer = POSSUMMAnalyzer(output_dir=args.output_dir, force_dataset_type=force_type)
     
     # Prepare test data
     test_dataset, test_image_paths, test_labels, test_features = analyzer.prepare_test_data()
