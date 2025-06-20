@@ -181,12 +181,12 @@ def create_global_learning_rate_schedule(initial_lr=0.0001):
         alpha=0.1
     )
 
-def anti_overfitting_kfold_training(n_folds=5, epochs=50):
+def anti_overfitting_kfold_training(n_folds=5, epochs=50, early_stop_patience=5):
     """Anti-overfitting K-fold training optimized for global dataset."""
     print("🌍 ANTI-OVERFITTING GLOBAL K-FOLD TRAINING")
     print("=" * 60)
     print("🎯 Optimizations for global dataset:")
-    print("   - More aggressive EarlyStopping (LOCAL: patience=5, GLOBAL: patience=2)")
+    print(f"   - EarlyStopping patience: {early_stop_patience} (LOCAL: 5)")
     print("   - Stronger L2 regularization (LOCAL: 0.001, GLOBAL: 0.01)")
     print("   - Conservative class weights (LOCAL: 1.3x, GLOBAL: 1.1x)")
     print("   - Learning rate scheduling (LOCAL: fixed, GLOBAL: cosine decay)")
@@ -320,7 +320,7 @@ def anti_overfitting_kfold_training(n_folds=5, epochs=50):
         # GLOBAL OPTIMIZATION: More aggressive callbacks for large dataset
         callbacks = [
             tf.keras.callbacks.EarlyStopping(
-                patience=5,                    # LOCAL: 5, GLOBAL: 5 (increased from 2 for more learning time)
+                patience=early_stop_patience,     # CONFIGURABLE: Can be set via parameter
                 restore_best_weights=True,     
                 monitor='val_accuracy',        
                 min_delta=0.002,              # LOCAL: 0.005, GLOBAL: 0.002 (more sensitive to small improvements)
@@ -354,7 +354,7 @@ def anti_overfitting_kfold_training(n_folds=5, epochs=50):
         
         # Train with anti-overfitting setup
         print(f"\n🛡️  Starting ANTI-OVERFITTING training...")
-        print(f"   EarlyStopping: patience=5, start_epoch=8 (balanced approach)")
+        print(f"   EarlyStopping: patience={early_stop_patience}, start_epoch=8")
         print(f"   L2 regularization: 0.01 (LOCAL was 0.001)")
         print(f"   ReduceLR: patience=3, factor=0.5 (stable learning rate adaptation)")
         print(f"   Learning rate: fixed 0.0001 + adaptive reduction")
@@ -432,6 +432,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Anti-Overfitting Global POSSUMM Training")
     parser.add_argument('--n_folds', type=int, default=5, help='Number of CV folds (default: 5)')
     parser.add_argument('--epochs', type=int, default=50, help='Training epochs (default: 50)')
+    parser.add_argument('--patience', type=int, default=5, help='EarlyStopping patience (default: 5)')
     parser.add_argument('--quick_test', action='store_true', help='Quick test with 3 epochs, 2 folds')
     
     args = parser.parse_args()
@@ -439,15 +440,17 @@ if __name__ == "__main__":
     if args.quick_test:
         args.epochs = 3
         args.n_folds = 2
-        print("🧪 Quick test mode: 3 epochs, 2 folds")
+        args.patience = 2
+        print("🧪 Quick test mode: 3 epochs, 2 folds, patience=2")
     
     print(f"🌍 ANTI-OVERFITTING GLOBAL POSSUMM Training")
     print(f"   Epochs: {args.epochs}")
     print(f"   Folds: {args.n_folds}")
+    print(f"   EarlyStopping patience: {args.patience}")
     print(f"   Optimized for: Large global dataset (11,787 samples)")
-    print(f"   Anti-overfitting: EarlyStopping(2) + Strong L2(0.01) + LR scheduling")
+    print(f"   Anti-overfitting: EarlyStopping({args.patience}) + Strong L2(0.01) + LR scheduling")
     
-    results = anti_overfitting_kfold_training(n_folds=args.n_folds, epochs=args.epochs)
+    results = anti_overfitting_kfold_training(n_folds=args.n_folds, epochs=args.epochs, early_stop_patience=args.patience)
     
     if results:
         print(f"\n🎉 Anti-overfitting training completed successfully!")
