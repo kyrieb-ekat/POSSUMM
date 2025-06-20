@@ -1,0 +1,32 @@
+{
+  "config": {
+    "dataset_type": "local",
+    "architecture": "resnet50",
+    "epochs": 5,
+    "learning_rate": 0.0001,
+    "n_folds": 2,
+    "batch_size": 32,
+    "cross_validation": "StratifiedKFold",
+    "rebalanced_data": true
+  },
+  "results": [
+    {
+      "fold": 1,
+      "training_time": 37.61283016204834,
+      "epochs_completed": 5,
+      "final_train_loss": 2.4479548931121826,
+      "final_train_accuracy": 0.6693548560142517,
+      "final_val_loss": 2.3158888816833496,
+      "final_val_accuracy": 0.4647177457809448,
+      "best_val_accuracy": 0.4647177457809448,
+      "class_weights": {
+        "0": 1.6065508353588376,
+        "1": 1.5718104959867516,
+        "2": 1.593255013631383,
+        "3": 1.0
+      },
+      "train_samples": 1010,
+      "val_samples": 1010,
+      "fold_imbalance": 2.5810055865921786,
+      "train_class_distribution": {
+        
