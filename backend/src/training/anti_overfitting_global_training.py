@@ -106,6 +106,14 @@ def choose_best_fold_strategy(all_image_paths, all_labels, n_folds=5):
     
     print(f"   Pure manuscripts: {pure_manuscripts}, Mixed: {mixed_manuscripts}")
     
+    # CRITICAL FIX: Check if we actually have enough manuscripts for the requested n_folds
+    if len(unique_manuscripts) < n_folds:
+        print(f"   ⚠️ Only {len(unique_manuscripts)} manuscripts available for {n_folds} folds")
+        print(f"   🔄 Falling back to StratifiedKFold (ignores manuscript boundaries)")
+        skf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
+        splits = list(skf.split(all_image_paths, all_labels))
+        return "StratifiedKFold", splits
+    
     # Choose strategy
     if len(unique_manuscripts) >= n_folds and pure_manuscripts > mixed_manuscripts:
         try:
