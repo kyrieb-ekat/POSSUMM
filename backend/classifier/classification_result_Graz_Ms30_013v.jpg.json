@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/Graz_Ms30_013v.jpg",
+  "model_path": "../models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 0,
+    "predicted_name": "St. Gall",
+    "confidence": 0.525802493095398,
+    "all_scores": [
+      0.525802493095398,
+      0.11633262783288956,
+      0.024505464360117912,
+      0.33335942029953003
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

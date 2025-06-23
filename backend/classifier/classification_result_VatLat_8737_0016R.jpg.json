@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/VatLat_8737_0016R.jpg",
+  "model_path": "../models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 1,
+    "predicted_name": "Hispanic",
+    "confidence": 0.80339115858078,
+    "all_scores": [
+      0.14341667294502258,
+      0.80339115858078,
+      0.0031165401451289654,
+      0.05007564648985863
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

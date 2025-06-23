@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_2r.jpg",
+  "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/global_model_fold1_20250620_131657_best.weights.h5",
+  "results": {
+    "predicted_class": 2,
+    "predicted_name": "Beneventan",
+    "confidence": 0.7608743906021118,
+    "all_scores": [
+      0.0016392880352213979,
+      0.2374405413866043,
+      0.7608743906021118,
+      4.581013854476623e-05
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}
