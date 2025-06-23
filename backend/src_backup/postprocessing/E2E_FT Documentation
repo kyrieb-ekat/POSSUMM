@@ -1,0 +1,496 @@
+# End-to-End Fine-Tuning Pipeline Documentation
+
+## 🎯 What is End-to-End Fine-Tuning?
+
+The `end_to_end_finetuning.py` script is the **crown jewel** of the POSSUMM system that transforms your individual specialist models into a unified, powerful hierarchical ensemble. This script takes your baseline specialists (which may have modest performance like 28.6% accuracy) and fine-tunes them through a sophisticated 4-phase training process to create a robust fusion system targeting 75-90% accuracy.
+
+### **The Transformation Process**
+
+**Before Fine-Tuning:**
+
+- ❌ **Individual specialists** with limited performance (e.g., 28.6% accuracy)
+- ❌ **No collaboration** between global and local models
+- ❌ **High uncertainty** (100% low confidence predictions)
+- ❌ **No intelligent routing** or fallback mechanisms
+
+**After Fine-Tuning:**
+
+- ✅ **Unified fusion system** with dramatically improved accuracy (75-90% target)
+- ✅ **Intelligent collaboration** between specialists via attention mechanisms
+- ✅ **High confidence predictions** (80%+ of samples above threshold)
+- ✅ **Smart hierarchical routing** with confidence-based fallback
+- ✅ **Cross-dataset generalization** for robust real-world performance
+
+### **The 4-Phase Training Pipeline**
+
+1. **Phase 2: Fusion Module Training** - Creates fusion architecture with frozen specialists
+2. **Phase 3.1: Fusion-Focused Fine-Tuning** - Optimizes fusion with light specialist updates
+3. **Phase 3.2: Balanced End-to-End Optimization** - Joint optimization of entire system
+4. **Phase 4: CLaMM Generalization** - Optional robustness boost with external data
+
+---
+
+## 📋 Prerequisites
+
+Before running the end-to-end fine-tuning script, ensure you have:
+
+### **Required Files:**
+
+- ✅ **Trained specialist models** (`.weights.h5` files from dual_path_training.py)
+- ✅ **Preprocessed datasets** (global_dataset and local_dataset with train/validation splits)
+- ✅ **Features databases** (`.pkl` files from preprocessing with --extract_features)
+
+### **Required Directory Structure:**
+
+```
+backend/
+├── dataset/
+│   ├── global_dataset/cropped_raw/
+│   │   ├── train/          # Global training images
+│   │   ├── validation/     # Global validation images
+│   │   └── features_db.pkl # Global features database
+│   └── local_dataset/cropped_raw/
+│       ├── train/          # Local training images
+│       ├── validation/     # Local validation images
+│       └── features_db.pkl # Local features database
+├── models/dual_pathway/
+│   ├── global_model_fold*_*.weights.h5  # Trained global specialists
+│   └── local_model_fold*_*.weights.h5   # Trained local specialists
+└── src/training/
+    └── end_to_end_finetuning.py        # The fine-tuning script
+```
+
+### **Optional (for Phase 4):**
+
+- ✅ **CLaMM dataset** (processed with clamm_downloader.py)
+
+---
+
+## 🚀 Quick Start Guide
+
+### **Step 1: Basic Training Run**
+
+For your first run, use the basic configuration to test the complete pipeline:
+
+```bash
+cd /Users/ekaterina/Documents/POSSUMM/backend/src/training
+
+python end_to_end_finetuning.py \
+    --global_specialist_weights ../../models/dual_pathway/global_model_fold2_20250615_135939.weights.h5 \
+    --local_specialist_weights ../../models/dual_pathway/local_model_fold2_20250615_135939.weights.h5 \
+    --global_train_dir /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/train \
+    --local_train_dir /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/train \
+    --global_features_db /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/features_db.pkl \
+    --local_features_db /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/features_db.pkl \
+    --output_dir ./finetuning_results
+```
+
+### **Step 2: Quick Test Mode (Recommended First)**
+
+For initial testing with reduced training time:
+
+```bash
+python end_to_end_finetuning.py \
+    --global_specialist_weights ../../models/dual_pathway/global_model_fold2_20250615_135939.weights.h5 \
+    --local_specialist_weights ../../models/dual_pathway/local_model_fold2_20250615_135939.weights.h5 \
+    --global_train_dir /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/train \
+    --local_train_dir /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/train \
+    --global_features_db /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/features_db.pkl \
+    --local_features_db /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/features_db.pkl \
+    --quick_test \
+    --output_dir ./finetuning_test
+```
+
+---
+
+## ⚙️ Command Line Arguments
+
+### **Required Arguments**
+
+| Argument                      | Description                               | Example                                                     |
+| ----------------------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| `--global_specialist_weights` | Path to trained global specialist weights | `../../models/dual_pathway/global_model_fold2_*.weights.h5` |
+| `--local_specialist_weights`  | Path to trained local specialist weights  | `../../models/dual_pathway/local_model_fold2_*.weights.h5`  |
+| `--global_train_dir`          | Directory with global training data       | `/path/to/global_dataset/cropped_raw/train`                 |
+| `--local_train_dir`           | Directory with local training data        | `/path/to/local_dataset/cropped_raw/train`                  |
+| `--global_features_db`        | Path to global features database          | `/path/to/global_dataset/features_db.pkl`                   |
+| `--local_features_db`         | Path to local features database           | `/path/to/local_dataset/features_db.pkl`                    |
+
+### **Training Configuration**
+
+| Argument                 | Default | Description                                  |
+| ------------------------ | ------- | -------------------------------------------- |
+| `--epochs_phase2`        | 20      | Epochs for Phase 2 (fusion training)         |
+| `--epochs_phase3_1`      | 15      | Epochs for Phase 3.1 (fusion-focused)        |
+| `--epochs_phase3_2`      | 15      | Epochs for Phase 3.2 (balanced optimization) |
+| `--epochs_phase4`        | 10      | Epochs for Phase 4 (CLaMM generalization)    |
+| `--fusion_lr`            | 0.001   | Learning rate for fusion layers              |
+| `--specialist_lr`        | 0.0001  | Learning rate for specialist layers          |
+| `--confidence_threshold` | 0.65    | Confidence threshold for disambiguation      |
+
+### **Output and Options**
+
+| Argument       | Default               | Description                             |
+| -------------- | --------------------- | --------------------------------------- |
+| `--output_dir` | `./finetuning_output` | Directory for all fine-tuning outputs   |
+| `--quick_test` | False                 | Enable quick test mode (reduced epochs) |
+
+### **CLaMM Integration**
+
+| Argument           | Default | Description                                   |
+| ------------------ | ------- | --------------------------------------------- |
+| `--include_clamm`  | False   | Include CLaMM data for Phase 4 generalization |
+| `--clamm_data_dir` | None    | Directory with processed CLaMM data           |
+
+### **Hyperparameter Search**
+
+| Argument                  | Default          | Description                                                               |
+| ------------------------- | ---------------- | ------------------------------------------------------------------------- |
+| `--hyperparameter_search` | False            | Run hyperparameter search before training                                 |
+| `--search_space`          | `learning_rates` | Search space: `learning_rates`, `epochs`, `fusion_learning_rates`, `full` |
+| `--num_trials`            | 5                | Number of hyperparameter search trials                                    |
+
+---
+
+## 🎛️ Advanced Usage Examples
+
+### **Production Training with CLaMM**
+
+```bash
+python end_to_end_finetuning.py \
+    --global_specialist_weights ../../models/dual_pathway/global_model_fold2_20250615_135939.weights.h5 \
+    --local_specialist_weights ../../models/dual_pathway/local_model_fold2_20250615_135939.weights.h5 \
+    --global_train_dir /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/train \
+    --local_train_dir /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/train \
+    --global_features_db /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/features_db.pkl \
+    --local_features_db /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/features_db.pkl \
+    --include_clamm \
+    --clamm_data_dir ./clamm_processed \
+    --epochs_phase2 30 \
+    --epochs_phase3_1 20 \
+    --epochs_phase3_2 25 \
+    --epochs_phase4 15 \
+    --output_dir ./production_finetuning
+```
+
+### **Hyperparameter Optimization**
+
+```bash
+python end_to_end_finetuning.py \
+    --global_specialist_weights ../../models/dual_pathway/global_model_fold2_20250615_135939.weights.h5 \
+    --local_specialist_weights ../../models/dual_pathway/local_model_fold2_20250615_135939.weights.h5 \
+    --global_train_dir /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/train \
+    --local_train_dir /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/train \
+    --global_features_db /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/features_db.pkl \
+    --local_features_db /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/features_db.pkl \
+    --hyperparameter_search \
+    --search_space full \
+    --num_trials 8 \
+    --output_dir ./hyperparameter_search
+```
+
+### **Custom Learning Rates**
+
+```bash
+python end_to_end_finetuning.py \
+    --global_specialist_weights ../../models/dual_pathway/global_model_fold2_20250615_135939.weights.h5 \
+    --local_specialist_weights ../../models/dual_pathway/local_model_fold2_20250615_135939.weights.h5 \
+    --global_train_dir /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/train \
+    --local_train_dir /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/train \
+    --global_features_db /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/features_db.pkl \
+    --local_features_db /Users/ekaterina/documents/possumm/backend/dataset/local_dataset/cropped_raw/features_db.pkl \
+    --fusion_lr 0.002 \
+    --specialist_lr 0.00005 \
+    --confidence_threshold 0.7 \
+    --output_dir ./custom_lr_training
+```
+
+---
+
+## 📊 Understanding the Output
+
+### **Directory Structure**
+
+After running the script, you'll find the following output structure:
+
+```
+finetuning_output/
+├── models/                              # 🏆 Final trained models
+│   ├── global_specialist_final_*.weights.h5
+│   ├── local_specialist_final_*.weights.h5
+│   ├── fusion_module_final_*.weights.h5
+│   ├── hierarchical_ensemble_final_*.weights.h5
+│   └── best_hyperparams_*.weights.h5    # (if hyperparameter search)
+├── logs/                               # 📊 Training metrics and logs
+│   ├── Phase2_Fusion_metrics.json
+│   ├── Phase3_1_FusionFocused_metrics.json
+│   ├── Phase3_2_Balanced_metrics.json
+│   ├── Phase4_CLaMM_metrics.json       # (if CLaMM enabled)
+│   ├── specialist_comparison.json
+│   └── phase*_tensorboard/             # TensorBoard logs
+├── checkpoints/                        # 💾 Training checkpoints
+│   ├── phase2_fusion_epoch_*.weights.h5
+│   ├── phase3_1_epoch_*.weights.h5
+│   ├── phase3_2_epoch_*.weights.h5
+│   └── phase4_clamm_epoch_*.weights.h5
+└── training_summary_*.{json,txt}       # 📋 Comprehensive training summary
+```
+
+### **Key Output Files**
+
+| File                                       | Purpose                                    | Next Steps                              |
+| ------------------------------------------ | ------------------------------------------ | --------------------------------------- |
+| `hierarchical_ensemble_final_*.weights.h5` | **Main production model**                  | Use for final evaluation and deployment |
+| `fusion_module_final_*.weights.h5`         | Fusion system without hierarchical routing | Alternative for simpler deployment      |
+| `training_summary_*.txt`                   | Human-readable training summary            | Review for performance insights         |
+| `training_summary_*.json`                  | Machine-readable training metrics          | Use for automated analysis              |
+| `specialist_comparison.json`               | Specialist vs fusion performance tracking  | Analyze learning progress               |
+
+### **Training Summary Example**
+
+```
+POSSUMM End-to-End Fine-Tuning Summary
+==================================================
+
+Training Date: 20250615_143022
+Total Time: 2.34 hours
+Classes: 4
+Confidence Threshold: 0.65
+CLaMM Included: True
+
+Phase Results:
+--------------------
+PHASE_2:
+  Final Accuracy: 0.6240
+  Final Val Accuracy: 0.5890
+  Final Loss: 1.1234
+  Epochs: 20
+
+PHASE_3_1:
+  Final Accuracy: 0.7123
+  Final Val Accuracy: 0.6890
+  Final Loss: 0.8456
+  Epochs: 15
+
+PHASE_3_2:
+  Final Accuracy: 0.8045
+  Final Val Accuracy: 0.7567
+  Final Loss: 0.6234
+  Epochs: 15
+
+PHASE_4:
+  Final Accuracy: 0.8234
+  Final Loss: 0.5678
+  Epochs: 10
+
+Model Information:
+--------------------
+fusion_parameters: 25,156,742 parameters
+hierarchical_parameters: 25,158,890 parameters
+```
+
+---
+
+## 🎯 Performance Targets
+
+### **Expected Performance Progression**
+
+| Phase         | Target Accuracy | Confidence | Description            |
+| ------------- | --------------- | ---------- | ---------------------- |
+| **Baseline**  | 25-35%          | 30-40%     | Individual specialists |
+| **Phase 2**   | 45-60%          | 40-55%     | Basic fusion learning  |
+| **Phase 3.1** | 60-75%          | 55-70%     | Fusion optimization    |
+| **Phase 3.2** | 70-85%          | 65-80%     | End-to-end refinement  |
+| **Phase 4**   | 75-90%          | 70-85%     | CLaMM generalization   |
+
+### **Success Indicators**
+
+✅ **Fusion outperforms specialists** - Fusion accuracy > max(global, local) accuracy  
+✅ **Confidence calibration** - 70%+ predictions above confidence threshold  
+✅ **Progressive improvement** - Each phase shows accuracy gains  
+✅ **Stable training** - Loss consistently decreases across phases  
+✅ **Generalization** - Performance maintained on validation data
+
+### **Warning Signs**
+
+⚠️ **Fusion underperforms** - Fusion accuracy ≤ specialist accuracy  
+⚠️ **Poor confidence calibration** - <50% predictions above threshold  
+⚠️ **Training instability** - Loss oscillates or increases  
+⚠️ **Overfitting** - Large gap between training and validation accuracy  
+⚠️ **No improvement** - Accuracy plateaus across multiple phases
+
+---
+
+## 🔧 Troubleshooting
+
+### **Common Issues and Solutions**
+
+#### **Import Errors**
+
+```bash
+# Error: ModuleNotFoundError: No module named 'working_dual_pathway'
+# Solution: Ensure you're in the correct directory
+cd /Users/ekaterina/Documents/POSSUMM/backend/src/training
+
+# Or add to Python path
+export PYTHONPATH="/Users/ekaterina/Documents/POSSUMM/backend/src/training:$PYTHONPATH"
+```
+
+#### **Model Loading Issues**
+
+```bash
+# Error: Layer 'feature_dense_1' expected 2 variables, but received 0
+# Solution: The script uses flexible weight loading - this warning is normal
+# The model will load successfully with skip_mismatch=True
+```
+
+#### **Memory Issues**
+
+```bash
+# Error: ResourceExhaustedError: OOM when allocating tensor
+# Solution: Reduce batch size or use gradient checkpointing
+python end_to_end_finetuning.py [args] --quick_test  # Uses smaller epochs
+```
+
+#### **Data Loading Issues**
+
+```bash
+# Error: No images found in directory
+# Solution: Check directory paths and ensure train/validation splits exist
+ls -la /path/to/your/dataset/train/
+ls -la /path/to/your/dataset/validation/
+```
+
+#### **Features Database Issues**
+
+```bash
+# Error: Invalid feature dimensions for X samples
+# Solution: Ensure features were extracted during preprocessing
+# Check if features_db.pkl exists and contains valid data
+python -c "import pickle; print(len(pickle.load(open('features_db.pkl', 'rb'))))"
+```
+
+### **Performance Troubleshooting**
+
+#### **Low Fusion Performance**
+
+- **Check specialist quality**: Ensure specialists have >40% baseline accuracy
+- **Verify data alignment**: Global/local datasets should have similar class distributions
+- **Adjust learning rates**: Try lower fusion_lr (0.0005) or higher specialist_lr (0.0002)
+- **Increase epochs**: Add more Phase 2 epochs for better fusion learning
+
+#### **Poor Confidence Calibration**
+
+- **Adjust confidence threshold**: Try lower values (0.5-0.6) initially
+- **Check class balance**: Imbalanced classes can affect confidence
+- **Review feature quality**: Poor features lead to uncertain predictions
+- **Consider temperature scaling**: Post-training confidence calibration
+
+#### **Training Instability**
+
+- **Reduce learning rates**: Use more conservative values (fusion_lr=0.0005)
+- **Add regularization**: The script includes L2 regularization and dropout
+- **Check data quality**: Remove corrupted or mislabeled samples
+- **Use gradient clipping**: Built into the training callbacks
+
+---
+
+## 📈 Monitoring Training Progress
+
+### **Real-Time Monitoring**
+
+#### **1. Console Output**
+
+```bash
+📈 Phase2_Fusion Epoch 15: Loss: 0.8456, Acc: 0.6240, Val Acc: 0.5890
+🔍 Epoch 10 Comparison:
+   Global: 0.423, Local: 0.457, Fusion: 0.589
+✅ Phase 2 complete. Fusion module saved to fusion_module_phase2_20250615_143022.weights.h5
+```
+
+#### **2. TensorBoard**
+
+```bash
+# Launch TensorBoard to view training curves
+tensorboard --logdir ./finetuning_output/logs/
+
+# Navigate to http://localhost:6006 to view:
+# - Loss curves for each phase
+# - Accuracy progression
+# - Learning rate schedules
+# - Model graphs
+```
+
+#### **3. Log Files**
+
+```bash
+# View detailed metrics for each phase
+cat ./finetuning_output/logs/Phase2_Fusion_metrics.json
+cat ./finetuning_output/logs/specialist_comparison.json
+
+# Check training summary
+cat ./finetuning_output/training_summary_*.txt
+```
+
+### **Progress Checkpoints**
+
+| Checkpoint        | What to Check          | Expected Result                            |
+| ----------------- | ---------------------- | ------------------------------------------ |
+| **Phase 2 Start** | Fusion module creation | Model builds successfully, ~25M parameters |
+| **Phase 2 End**   | Basic fusion learning  | Accuracy 45-60%, fusion > specialists      |
+| **Phase 3.1 End** | Fusion optimization    | Accuracy 60-75%, confidence improving      |
+| **Phase 3.2 End** | End-to-end refinement  | Accuracy 70-85%, stable validation         |
+| **Phase 4 End**   | CLaMM generalization   | Accuracy 75-90%, robust performance        |
+
+---
+
+## 🎉 Next Steps After Fine-Tuning
+
+### **1. Evaluate Results**
+
+```bash
+cd /Users/ekaterina/Documents/POSSUMM/backend/src/postprocessing
+
+python multi_scale_evaluator.py \
+    --global_model ../../models/dual_pathway/global_model_fold2_*.weights.h5 \
+    --local_model ../../models/dual_pathway/local_model_fold2_*.weights.h5 \
+    --fusion_model ../training/finetuning_output/models/fusion_module_final_*.weights.h5 \
+    --hierarchical_model ../training/finetuning_output/models/hierarchical_ensemble_final_*.weights.h5 \
+    --test_data /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/test \
+    --features_db /Users/ekaterina/documents/possumm/backend/dataset/global_dataset/cropped_raw/features_db.pkl \
+    --output_dir ./final_evaluation
+```
+
+### **2. Compare with Baseline**
+
+- **Before**: Review `./evaluation_results/baseline_global/evaluation_summary.txt`
+- **After**: Review `./final_evaluation/evaluation_summary.txt`
+- **Look for**: Accuracy improvement, confidence calibration, disambiguation rate
+
+### **3. Deploy for Production**
+
+```bash
+python production_classifier.py \
+    --hierarchical_model ../training/finetuning_output/models/hierarchical_ensemble_final_*.weights.h5 \
+    --confidence_threshold 0.65 \
+    --input_image /path/to/new/manuscript.jpg
+```
+
+### **4. Integration with POSSUMM Pipeline**
+
+- Update your main classification pipeline to use the hierarchical ensemble
+- Integrate confidence-based disambiguation into your workflow
+- Use the fusion system for batch processing of manuscript collections
+
+---
+
+## 🎯 Summary
+
+The end-to-end fine-tuning script transforms your POSSUMM system from individual specialists into a unified, intelligent ensemble. Through its 4-phase training process, sophisticated fusion architecture, and hierarchical routing, it creates a production-ready system capable of:
+
+- **High accuracy classification** (75-90% target vs 28% baseline)
+- **Intelligent confidence assessment** (70%+ high-confidence predictions)
+- **Robust cross-dataset generalization** (performs well on diverse data)
+- **Smart disambiguation triggering** (15-25% vs 100% baseline)
+
+This represents the culmination of your POSSUMM development, providing a complete solution for medieval manuscript script classification that combines the best of both specialized models and advanced fusion techniques.

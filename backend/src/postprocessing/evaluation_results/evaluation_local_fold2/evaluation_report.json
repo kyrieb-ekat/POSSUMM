@@ -1,0 +1,44 @@
+{
+  "evaluation_metadata": {
+    "timestamp": "2025-06-15 16:35:13",
+    "test_samples": 12,
+    "confidence_threshold": 0.65,
+    "class_names": [
+      "St. Gall",
+      "Hispanic",
+      "Beneventan",
+      "Square"
+    ]
+  },
+  "model_performance": {
+    "global_specialist": {
+      "accuracy": 0.16666666666666666,
+      "confidence_stats": {
+        "mean_confidence": 0.29752999544143677,
+        "std_confidence": 0.003611429128795862,
+        "low_confidence_rate": 1.0,
+        "high_confidence_accuracy": 0.0
+      }
+    },
+    "local_specialist": {
+      "accuracy": 0.25,
+      "confidence_stats": {
+        "mean_confidence": 0.33151450753211975,
+        "std_confidence": 0.002687659114599228,
+        "low_confidence_rate": 1.0,
+        "high_confidence_accuracy": 0.0
+      }
+    },
+    "fusion_system": {
+      "accuracy": 0,
+      "fusion_improvement": {},
+      "attention_analysis": {}
+    },
+    "hierarchical_ensemble": {
+      "accuracy": 0,
+      "disambiguation_rate": 0,
+      "disambiguation_accuracy": {},
+      "pathway_stats": {}
+    }
+  }
+}
