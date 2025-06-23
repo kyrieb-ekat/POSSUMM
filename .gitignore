@@ -12,6 +12,8 @@
 *.pb
 *.tflite
 *.mlmodel
+**/__pycache__/
+*.pyc
 backend/dataset/global_dataset/raw_dataset/
 backend/dataset/local_dataset/raw_dataset/
 backend/dataset/local_dataset/test_run/
