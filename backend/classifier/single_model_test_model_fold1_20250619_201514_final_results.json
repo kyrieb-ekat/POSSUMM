@@ -1,0 +1,420 @@
+[
+  {
+    "image_index": 1,
+    "image_name": "BodLit202_2r.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_2r.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:38",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.0398971289396286,
+      "Hispanic": 6.581905472557992e-05,
+      "Beneventan": 0.910075306892395,
+      "Square": 0.04996179789304733
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.910075306892395
+  },
+  {
+    "image_index": 2,
+    "image_name": "BodLit202_2r_classified.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_2r_classified.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:38",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.0404844731092453,
+      "Hispanic": 6.445845065172762e-05,
+      "Beneventan": 0.9082543253898621,
+      "Square": 0.051196806132793427
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.9082543253898621
+  },
+  {
+    "image_index": 3,
+    "image_name": "BodLit202_2v.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_2v.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:38",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.6894559860229492,
+      "Hispanic": 8.073373464867473e-05,
+      "Beneventan": 0.22761179506778717,
+      "Square": 0.08285145461559296
+    },
+    "predicted_class": "St. Gall",
+    "confidence": 0.6894559860229492
+  },
+  {
+    "image_index": 4,
+    "image_name": "BodLit202_3r.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_3r.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:38",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.14210906624794006,
+      "Hispanic": 0.0005986116011627018,
+      "Beneventan": 0.7736669182777405,
+      "Square": 0.0836254209280014
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.7736669182777405
+  },
+  {
+    "image_index": 5,
+    "image_name": "BodLit202_3r_classified.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_3r_classified.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:38",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.14274050295352936,
+      "Hispanic": 0.0005927574238739908,
+      "Beneventan": 0.7719539999961853,
+      "Square": 0.08471274375915527
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.7719539999961853
+  },
+  {
+    "image_index": 6,
+    "image_name": "BodLit202_3v.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_3v.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:39",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.33025336265563965,
+      "Hispanic": 0.00011635137343546376,
+      "Beneventan": 0.5908960103988647,
+      "Square": 0.07873427122831345
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.5908960103988647
+  },
+  {
+    "image_index": 7,
+    "image_name": "BodLit202_3v_classified.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_3v_classified.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:39",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.3368437886238098,
+      "Hispanic": 0.00011605121835600585,
+      "Beneventan": 0.5828564763069153,
+      "Square": 0.08018364757299423
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.5828564763069153
+  },
+  {
+    "image_index": 8,
+    "image_name": "BodLit202_4r.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/BodLit202_4r.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:39",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.2832731008529663,
+      "Hispanic": 0.0019519360503181815,
+      "Beneventan": 0.5249906182289124,
+      "Square": 0.18978430330753326
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.5249906182289124
+  },
+  {
+    "image_index": 9,
+    "image_name": "CH_E_611_6r.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/CH_E_611_6r.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:39",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.02519584633409977,
+      "Hispanic": 8.476908078591805e-06,
+      "Beneventan": 0.0010665697045624256,
+      "Square": 0.9737290740013123
+    },
+    "predicted_class": "Square",
+    "confidence": 0.9737290740013123
+  },
+  {
+    "image_index": 10,
+    "image_name": "CH_E_611_6v.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/CH_E_611_6v.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:39",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.809819757938385,
+      "Hispanic": 9.602477075532079e-05,
+      "Beneventan": 0.003032718552276492,
+      "Square": 0.18705147504806519
+    },
+    "predicted_class": "St. Gall",
+    "confidence": 0.809819757938385
+  },
+  {
+    "image_index": 11,
+    "image_name": "CH_E_611_7r.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/CH_E_611_7r.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:39",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.13727425038814545,
+      "Hispanic": 2.689680150069762e-05,
+      "Beneventan": 0.001915867906063795,
+      "Square": 0.8607829809188843
+    },
+    "predicted_class": "Square",
+    "confidence": 0.8607829809188843
+  },
+  {
+    "image_index": 12,
+    "image_name": "CH_E_611_7v.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/CH_E_611_7v.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:39",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.5522996783256531,
+      "Hispanic": 0.00010956086771329865,
+      "Beneventan": 0.0025498762261122465,
+      "Square": 0.44504085183143616
+    },
+    "predicted_class": "St. Gall",
+    "confidence": 0.5522996783256531
+  },
+  {
+    "image_index": 13,
+    "image_name": "LaudMisc78_1r.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/LaudMisc78_1r.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:40",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.03443741798400879,
+      "Hispanic": 0.004391854163259268,
+      "Beneventan": 0.9085426330566406,
+      "Square": 0.05262801796197891
+    },
+    "predicted_class": "Beneventan",
+    "confidence": 0.9085426330566406
+  },
+  {
+    "image_index": 14,
+    "image_name": "Lib.Mist.Cod30_PDF_[002]___1737559520279-25.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/Lib.Mist.Cod30_PDF_[002]___1737559520279-25.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:40",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.5656137466430664,
+      "Hispanic": 0.30313602089881897,
+      "Beneventan": 0.0036308078560978174,
+      "Square": 0.12761950492858887
+    },
+    "predicted_class": "St. Gall",
+    "confidence": 0.5656137466430664
+  },
+  {
+    "image_index": 15,
+    "image_name": "Lib.Mist.Cod30_PDF_[002]___1737559520279-26.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/Lib.Mist.Cod30_PDF_[002]___1737559520279-26.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:40",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.19405296444892883,
+      "Hispanic": 0.5609777569770813,
+      "Beneventan": 0.005575822666287422,
+      "Square": 0.2393934577703476
+    },
+    "predicted_class": "Hispanic",
+    "confidence": 0.5609777569770813
+  },
+  {
+    "image_index": 16,
+    "image_name": "Lib.Mist.Cod30_PDF_[002]___1737559520279-27.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/Lib.Mist.Cod30_PDF_[002]___1737559520279-27.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:40",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.38157033920288086,
+      "Hispanic": 0.4341490864753723,
+      "Beneventan": 0.004297027364373207,
+      "Square": 0.179983451962471
+    },
+    "predicted_class": "Hispanic",
+    "confidence": 0.4341490864753723
+  },
+  {
+    "image_index": 17,
+    "image_name": "Ms.VI G 38      (16).JPG",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/Ms.VI G 38      (16).JPG",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:40",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.1575474888086319,
+      "Hispanic": 7.249336340464652e-05,
+      "Beneventan": 0.014527149498462677,
+      "Square": 0.8278528451919556
+    },
+    "predicted_class": "Square",
+    "confidence": 0.8278528451919556
+  },
+  {
+    "image_index": 18,
+    "image_name": "Ms.VI G 38      (17).JPG",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/Ms.VI G 38      (17).JPG",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:40",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.13135592639446259,
+      "Hispanic": 6.284484697971493e-05,
+      "Beneventan": 0.002301837084814906,
+      "Square": 0.8662794232368469
+    },
+    "predicted_class": "Square",
+    "confidence": 0.8662794232368469
+  },
+  {
+    "image_index": 19,
+    "image_name": "Ms.VI G 38      (18).JPG",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/Ms.VI G 38      (18).JPG",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:40",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.470954030752182,
+      "Hispanic": 0.017387444153428078,
+      "Beneventan": 0.23958347737789154,
+      "Square": 0.2720750868320465
+    },
+    "predicted_class": "St. Gall",
+    "confidence": 0.470954030752182
+  },
+  {
+    "image_index": 20,
+    "image_name": "SG.388_030.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/SG.388_030.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:41",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.7726430296897888,
+      "Hispanic": 0.00012821791460737586,
+      "Beneventan": 0.011006099171936512,
+      "Square": 0.2162225991487503
+    },
+    "predicted_class": "St. Gall",
+    "confidence": 0.7726430296897888
+  },
+  {
+    "image_index": 21,
+    "image_name": "SG.388_201.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/SG.388_201.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:41",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.4551081955432892,
+      "Hispanic": 8.11934660305269e-05,
+      "Beneventan": 0.04320340231060982,
+      "Square": 0.5016071796417236
+    },
+    "predicted_class": "Square",
+    "confidence": 0.5016071796417236
+  },
+  {
+    "image_index": 22,
+    "image_name": "SG.388_202.jpg",
+    "image_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/new_images/SG.388_202.jpg",
+    "model_name": "model_fold1_20250619_201514_final.weights.h5",
+    "architecture_used": "standard_10feat",
+    "num_features": 10,
+    "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/model_fold1_20250619_201514_final.weights.h5",
+    "timestamp": "2025-06-23 13:53:41",
+    "success": true,
+    "predictions": {
+      "St. Gall": 0.6396021246910095,
+      "Hispanic": 0.0008270646794699132,
+      "Beneventan": 0.09329281747341156,
+      "Square": 0.2662780284881592
+    },
+    "predicted_class": "St. Gall",
+    "confidence": 0.6396021246910095
+  }
+]

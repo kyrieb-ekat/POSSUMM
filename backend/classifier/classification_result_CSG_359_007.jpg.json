@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/CSG_359_007.jpg",
+  "model_path": "../models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 2,
+    "predicted_name": "Beneventan",
+    "confidence": 0.42494264245033264,
+    "all_scores": [
+      0.4225767254829407,
+      0.002447920385748148,
+      0.42494264245033264,
+      0.15003268420696259
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

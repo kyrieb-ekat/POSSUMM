@@ -1,0 +1,70 @@
+POSSUMM MODEL ANALYSIS COMPREHENSIVE REPORT
+==================================================
+
+📊 MODEL PERFORMANCE SUMMARY
+------------------------------
+global_fold1_20250619_202801_best:
+  Accuracy: 0.7733
+  Mean Confidence: 0.6555
+  Std Confidence: 0.1640
+
+global_fold1_20250619_203344_best:
+  Accuracy: 0.7467
+  Mean Confidence: 0.6532
+  Std Confidence: 0.1853
+
+global_fold1_20250619_204541_best:
+  Accuracy: 0.9833
+  Mean Confidence: 0.9738
+  Std Confidence: 0.0686
+
+global_fold1_20250620_083229_best:
+  Accuracy: 0.9750
+  Mean Confidence: 0.9741
+  Std Confidence: 0.0725
+
+global_fold1_20250620_131657_best:
+  Accuracy: 0.9883
+  Mean Confidence: 0.9756
+  Std Confidence: 0.0608
+
+🎯 DETAILED CLASSIFICATION REPORT (Best Model)
+----------------------------------------
+              precision    recall  f1-score   support
+
+     st_gall     0.9933    0.9867    0.9900       150
+    hispanic     0.9740    1.0000    0.9868       150
+  beneventan     0.9932    0.9733    0.9832       150
+      square     0.9933    0.9933    0.9933       150
+
+    accuracy                         0.9883       600
+   macro avg     0.9885    0.9883    0.9883       600
+weighted avg     0.9885    0.9883    0.9883       600
+
+
+🔍 MISCLASSIFICATION ANALYSIS
+------------------------------
+st_gall:
+  Misclassifications: 2/150 (1.33%)
+  Most confused with: {'square': 1, 'hispanic': 1}
+
+hispanic:
+  Misclassifications: 0/150 (0.00%)
+
+beneventan:
+  Misclassifications: 4/150 (2.67%)
+  Most confused with: {'hispanic': 3, 'st_gall': 1}
+
+square:
+  Misclassifications: 1/150 (0.67%)
+  Most confused with: {'beneventan': 1}
+
+📈 RECOMMENDATIONS FOR MODEL IMPROVEMENT
+----------------------------------------
+Based on the analysis above:
+
+✅ EXCELLENT: High accuracy achieved
+  - Focus on reducing false positives
+  - Consider model compression for deployment
+  - Implement confidence thresholding
+

@@ -1,0 +1,76 @@
+POSSUMM MODEL RANKING REPORT
+==================================================
+
+Ranking Criteria: ACCURACY
+Total Models Evaluated: 44
+Failed Models: 0
+
+🏆 TOP PERFORMING MODELS
+------------------------------
+
+1. model_fold1_20250619_200658_best
+   Path: ./model_fold1_20250619_200658_best.weights.h5
+   Accuracy: 0.4608
+   Macro F1: 0.1577
+   Precision: 0.1152
+   Recall: 0.2500
+   Mean Confidence: 0.5180
+   Std Confidence: 0.0443
+   Per-class F1: st_gall=0.000 hispanic=0.000 beneventan=0.000 square=0.631 
+
+2. model_fold1_20250619_201026_best
+   Path: ./model_fold1_20250619_201026_best.weights.h5
+   Accuracy: 0.4608
+   Macro F1: 0.1577
+   Precision: 0.1152
+   Recall: 0.2500
+   Mean Confidence: 0.4723
+   Std Confidence: 0.0463
+   Per-class F1: st_gall=0.000 hispanic=0.000 beneventan=0.000 square=0.631 
+
+3. model_fold1_20250619_201026_final
+   Path: ./model_fold1_20250619_201026_final.weights.h5
+   Accuracy: 0.4608
+   Macro F1: 0.1577
+   Precision: 0.1152
+   Recall: 0.2500
+   Mean Confidence: 0.4628
+   Std Confidence: 0.0902
+   Per-class F1: st_gall=0.000 hispanic=0.000 beneventan=0.000 square=0.631 
+
+4. model_fold1_20250619_201514_final
+   Path: ./model_fold1_20250619_201514_final.weights.h5
+   Accuracy: 0.3039
+   Macro F1: 0.1910
+   Precision: 0.2450
+   Recall: 0.3106
+   Mean Confidence: 0.8021
+   Std Confidence: 0.1615
+   Per-class F1: st_gall=0.000 hispanic=0.333 beneventan=0.000 square=0.431 
+
+5. global_model_fold1_20250619_204541_best
+   Path: ./global_model_fold1_20250619_204541_best.weights.h5
+   Accuracy: 0.1863
+   Macro F1: 0.0865
+   Precision: 0.1700
+   Recall: 0.2553
+   Mean Confidence: 0.9764
+   Std Confidence: 0.0598
+   Per-class F1: st_gall=0.000 hispanic=0.305 beneventan=0.000 square=0.041 
+
+📊 STATISTICAL SUMMARY
+-------------------------
+Accuracy Statistics:
+  Mean: 0.2021
+  Std:  0.0738
+  Min:  0.0980
+  Max:  0.4608
+
+F1 Score Statistics:
+  Mean: 0.0998
+  Std:  0.0288
+  Min:  0.0450
+  Max:  0.1910
+
+💡 RECOMMENDATIONS
+--------------------

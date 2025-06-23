@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/CSG_383_035.jpg",
+  "model_path": "../models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.9542849063873291,
+    "all_scores": [
+      0.027690328657627106,
+      0.017829654738307,
+      0.00019516819156706333,
+      0.9542849063873291
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}
