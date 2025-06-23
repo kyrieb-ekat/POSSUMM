@@ -1,0 +1,86 @@
+POSSUMM BATCH TEST SUMMARY REPORT
+==================================================
+
+Total Results: 110
+Successful Classifications: 110
+Unique Models: 22
+Unique Images: 5
+
+MODEL PERFORMANCE
+----------------------------------------
+                                             confidence  ...      
+                                                   mean  ... count
+model_name                                               ...      
+final_model_fold1_20250619_163631.weights.h5     0.5552  ...     5
+final_model_fold1_20250619_165403.weights.h5     0.4421  ...     5
+final_model_fold1_20250619_172508.weights.h5     0.7251  ...     5
+final_model_fold2_20250619_163814.weights.h5     0.5164  ...     5
+final_model_fold2_20250619_165539.weights.h5     0.5928  ...     5
+final_model_fold2_20250619_172547.weights.h5     0.3077  ...     5
+fold1_20250619_163631_epoch01.weights.h5         0.3679  ...     5
+fold1_20250619_163631_epoch02.weights.h5         0.5552  ...     5
+fold1_20250619_164255_epoch01.weights.h5         0.4591  ...     5
+fold1_20250619_164255_epoch03.weights.h5         0.9812  ...     5
+fold1_20250619_164255_epoch04.weights.h5         0.9144  ...     5
+fold1_20250619_165403_epoch01.weights.h5         0.4078  ...     5
+fold1_20250619_165403_epoch02.weights.h5         0.4421  ...     5
+fold1_20250619_172508_epoch01.weights.h5         0.7251  ...     5
+fold2_20250619_163814_epoch01.weights.h5         0.3955  ...     5
+fold2_20250619_163814_epoch02.weights.h5         0.5164  ...     5
+fold2_20250619_165539_epoch01.weights.h5         0.3953  ...     5
+fold2_20250619_165539_epoch02.weights.h5         0.5928  ...     5
+fold2_20250619_172547_epoch01.weights.h5         0.4860  ...     5
+fold2_20250619_172547_epoch02.weights.h5         0.3454  ...     5
+fold2_20250619_172547_epoch03.weights.h5         0.3125  ...     5
+fold2_20250619_172547_epoch05.weights.h5         0.3077  ...     5
+
+[22 rows x 5 columns]
+
+MODEL PREDICTION DISTRIBUTION
+----------------------------------------
+predicted_class                               Beneventan  ...  Square
+model_name                                                ...        
+final_model_fold1_20250619_163631.weights.h5           5  ...       0
+final_model_fold1_20250619_165403.weights.h5           2  ...       0
+final_model_fold1_20250619_172508.weights.h5           0  ...       5
+final_model_fold2_20250619_163814.weights.h5           5  ...       0
+final_model_fold2_20250619_165539.weights.h5           5  ...       0
+final_model_fold2_20250619_172547.weights.h5           0  ...       0
+fold1_20250619_163631_epoch01.weights.h5               5  ...       0
+fold1_20250619_163631_epoch02.weights.h5               5  ...       0
+fold1_20250619_164255_epoch01.weights.h5               0  ...       0
+fold1_20250619_164255_epoch03.weights.h5               0  ...       0
+fold1_20250619_164255_epoch04.weights.h5               0  ...       0
+fold1_20250619_165403_epoch01.weights.h5               0  ...       5
+fold1_20250619_165403_epoch02.weights.h5               2  ...       0
+fold1_20250619_172508_epoch01.weights.h5               0  ...       5
+fold2_20250619_163814_epoch01.weights.h5               0  ...       5
+fold2_20250619_163814_epoch02.weights.h5               5  ...       0
+fold2_20250619_165539_epoch01.weights.h5               0  ...       5
+fold2_20250619_165539_epoch02.weights.h5               5  ...       0
+fold2_20250619_172547_epoch01.weights.h5               0  ...       0
+fold2_20250619_172547_epoch02.weights.h5               0  ...       0
+fold2_20250619_172547_epoch03.weights.h5               0  ...       0
+fold2_20250619_172547_epoch05.weights.h5               0  ...       0
+
+[22 rows x 3 columns]
+
+IMAGE CONSISTENCY
+----------------------------------------
+                 models_tested  ...  consistency_ratio
+image_name                      ...                   
+CSG_359_005.jpg             22  ...           0.136364
+CSG_359_006.jpg             22  ...           0.136364
+CSG_359_007.jpg             22  ...           0.136364
+CSG_383_035.jpg             22  ...           0.136364
+CSG_383_036.jpg             22  ...           0.136364
+
+[5 rows x 3 columns]
+
+HIGH CONFIDENCE PREDICTIONS
+----------------------------------------
+predicted_class                           Hispanic
+model_name                                        
+fold1_20250619_164255_epoch03.weights.h5         5
+fold1_20250619_164255_epoch04.weights.h5         4
+
