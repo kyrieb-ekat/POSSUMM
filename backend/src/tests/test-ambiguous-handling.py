@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 
 # Add your project path here
-sys.path.append('/Users/ekaterina/Documents/POSSUMM')
+sys.path.append('/Users/kyriebouressa/Documents/POSSUMM')
 
 def create_test_dataset():
     """Create a mock dataset structure for testing."""

@@ -1,4 +1,8 @@
 """
+USE WORKING_DUAL_PATHWAY.PY
+
+
+
 Dual Pathway Model Architecture for Medieval Manuscript Classification
 
 This module implements a dual-pathway Siamese-style neural network that combines:
@@ -59,6 +63,7 @@ def create_document_pathway(
             include_top=False,
             input_tensor=image_input,
             pooling=None,
+            name="resnet50_backbone",  # ADD EXPLICIT NAME FOR FINE-TUNING ACCESS
         )
         feature_dim = 2048
     elif architecture.lower() == "efficientnet":
@@ -67,6 +72,7 @@ def create_document_pathway(
             include_top=False,
             input_tensor=image_input,
             pooling=None,
+            name="efficientnet_backbone",  # ADD EXPLICIT NAME
         )
         feature_dim = 1280
     elif architecture.lower() == "vgg16":
@@ -75,6 +81,7 @@ def create_document_pathway(
             include_top=False,
             input_tensor=image_input,
             pooling=None,
+            name="vgg16_backbone",  # ADD EXPLICIT NAME
         )
         feature_dim = 512
     else:
@@ -114,6 +121,9 @@ def create_document_pathway(
     document_model = Model(
         inputs=image_input, outputs=document_embedding, name="document_pathway"
     )
+
+    # STORE BACKBONE FOR FINE-TUNING ACCESS
+    document_model.backbone = backbone
 
     return document_model
 
@@ -370,6 +380,9 @@ def create_dual_pathway_model(
         outputs=predictions,
         name="dual_pathway_manuscript_classifier",
     )
+
+    # STORE DOCUMENT MODEL FOR FINE-TUNING ACCESS
+    model.document_model = document_model
 
     return model
 

@@ -13,9 +13,10 @@ import argparse
 import os
 import pickle
 import time
+import gpu_utils
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -34,7 +35,9 @@ from memory_monitor import (
 from PIL import Image
 from sklearn.model_selection import GroupKFold, KFold
 from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint, TensorBoard
-from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.preprocessing.image import (
+    ImageDataGenerator,  # Still here but not directly used by new dataset loader
+)
 
 # Import from your project modules
 from working_dual_pathway import create_dual_pathway_model
@@ -102,66 +105,23 @@ def extract_manuscript_id(filename: str) -> str:
     return parts[0] if parts else filename
 
 
-def create_dual_pathway_dataset(
-    image_dir: str,
-    features_db: Optional[Dict[str, Any]],
-    augmentation_config: Optional[Dict[str, Any]] = None,
-    is_training: bool = True,
-) -> tf.data.Dataset:
-    """
-    Create dataset with enhanced augmentation options.
-
-    Args:
-        image_dir: Directory containing image data
-        features_db: Dictionary of extracted features
-        augmentation_config: Configuration for data augmentation
-        is_training: Whether this is for training (enables augmentation)
-
-    Returns:
-        tf.data.Dataset combining images and features
-    """
-    # Default augmentation settings
-    default_aug = {
-        "rescale": 1.0 / 255,
-        "rotation_range": 20,
-        "width_shift_range": 0.2,
-        "height_shift_range": 0.2,
-        "horizontal_flip": True,
-        "zoom_range": 0.2,
-        "shear_range": 0.2,
-        "fill_mode": "nearest",
-    }
-
-    aug_config = (
-        augmentation_config or default_aug if is_training else {"rescale": 1.0 / 255}
-    )
-
-    datagen = ImageDataGenerator(**aug_config)
-
-    # Create base dataset
-    dataset, size = create_dataset(image_dir, features_db, is_training)
-
-    return dataset, size
-
-
 @tf.function
 def measure_dataset_performance(dataset):
     """Measure dataset pipeline performance."""
     try:
-        # Use tf.function for the actual measurement for better performance
+
         @tf.function
         def _measure_performance(ds):
             start_time = time.time()
-            for _ in ds.take(100):  # Measure time for 100 batches
+            for _ in ds.take(100):
                 pass
             end_time = time.time()
             return end_time - start_time
 
-        # First call might fail due to tracing, so we'll try twice
         return _measure_performance(dataset)
     except Exception as e:
         print(f"Warning: Could not measure dataset performance: {e}")
-        return 0  # Return 0 to indicate measurement failed
+        return 0
 
 
 def load_latest_checkpoint(model_dir: str) -> Optional[str]:
@@ -177,8 +137,7 @@ class PerformanceCallback(tf.keras.callbacks.Callback):
     """Callback to monitor training performance metrics."""
 
     def on_epoch_end(self, epoch, logs={}):
-        if epoch % 5 == 0:  # Log every 5 epochs
-            # Log memory usage
+        if epoch % 5 == 0:
             try:
                 if tf.config.list_physical_devices("GPU"):
                     memory_info = tf.config.experimental.get_memory_info("GPU:0")
@@ -188,7 +147,6 @@ class PerformanceCallback(tf.keras.callbacks.Callback):
             except:
                 pass
 
-            # Log current learning rate
             if hasattr(self.model.optimizer, "learning_rate"):
                 lr = float(
                     tf.keras.backend.get_value(self.model.optimizer.learning_rate)
@@ -202,29 +160,24 @@ class ClassMetricsCallback(tf.keras.callbacks.Callback):
     def __init__(self, validation_data, class_names=None):
         super().__init__()
         self.validation_data = validation_data
-        # Updated for 4 classes (removed Ambiguous)
-        self.class_names = class_names or [
-            "St. Gall",
-            "Hispanic",
-            "Beneventan",
-            "Square",
-        ]
+        self.class_names = class_names or config.CLASS_NAMES  # Use config.CLASS_NAMES
 
     def on_epoch_end(self, epoch, logs=None):
-        if epoch % 5 == 0:  # Only evaluate every 5 epochs to save time
+        if epoch % 5 == 0:
             y_pred = []
             y_true = []
 
-            # Get predictions and true values
             for x_batch, y_batch in self.validation_data:
                 batch_pred = self.model.predict(x_batch, verbose=0)
                 y_pred.extend(np.argmax(batch_pred, axis=1))
-                y_true.extend(np.argmax(y_batch, axis=1))
+                if y_batch.ndim > 1:
+                    y_true.extend(np.argmax(y_batch, axis=1))
+                else:
+                    y_true.extend(y_batch)
 
             y_pred = np.array(y_pred)
             y_true = np.array(y_true)
 
-            # Calculate per-class metrics
             print("\nPer-class metrics:")
             for class_id in range(len(self.class_names)):
                 class_indices = np.where(y_true == class_id)[0]
@@ -240,8 +193,6 @@ def visualize_dual_pathway_features(model, validation_data):
     Visualize what the dual pathway model is learning.
     Keep your existing visualization unchanged.
     """
-    # Your existing visualization code - no changes needed
-    # This function should work exactly as before
     pass
 
 
@@ -250,8 +201,6 @@ def evaluate_dual_pathway_model(model, validation_data, features_db):
     Evaluate the dual pathway model performance.
     Keep your existing evaluation unchanged.
     """
-    # Your existing evaluation code - no changes needed
-    # This function should work exactly as before
     pass
 
 
@@ -261,18 +210,15 @@ def create_lr_schedule(initial_lr, train_size, batch_size):
     warmup_steps = int(train_size / batch_size) * warmup_epochs
 
     def lr_schedule(step):
-        # Convert step to integer if it's a tensor
         step = tf.cast(step, tf.int64)
 
         if step < warmup_steps:
-            # Warmup phase
             return (
                 initial_lr
                 * tf.cast(step, tf.float32)
                 / tf.cast(warmup_steps, tf.float32)
             )
         else:
-            # Decay phase
             decay_steps = int(train_size / batch_size) * 5
             return initial_lr * (
                 0.9 ** tf.cast((step - warmup_steps) // decay_steps, tf.float32)
@@ -286,75 +232,105 @@ def train_dual_pathway_with_kfold(
     use_features: bool,
     features_db: Optional[Dict[str, Any]],
     n_folds: int = 5,
-    epochs: int = 50,
+    epochs: int = 10,
     learning_rate: float = 0.0001,
     fine_tuning: bool = True,
-    fine_tuning_epochs: int = 15,
+    fine_tuning_epochs: int = 5,
     fine_tuning_lr: float = 1e-5,
     custom_batch_size: Optional[int] = None,
-    num_classes: int = 4,  # Updated to 4 classes (excluding ambiguous)
+    num_classes: int = 4,
 ) -> List[tf.keras.Model]:
-    """
-    Train dual pathway model using k-fold cross validation.
-
-    Updated for 4-class training while preserving all visualization and monitoring.
-
-    Args:
-        architecture: CNN architecture to use
-        use_features: Whether to use extracted features
-        features_db: Features database from preprocessing
-        n_folds: Number of cross-validation folds
-        epochs: Number of training epochs
-        learning_rate: Initial learning rate
-        fine_tuning: Whether to perform fine-tuning
-        fine_tuning_epochs: Number of fine-tuning epochs
-        fine_tuning_lr: Fine-tuning learning rate
-        custom_batch_size: Custom batch size (optional)
-        num_classes: Number of classes (default 4)
-
-    Returns:
-        List of trained models for each fold
-    """
+    dataset_type = (
+        "global" if "global_dataset" in config.PROCESSED_DATA_ROOT else "local"
+    )
     print(f"Training with {num_classes} classes (ambiguous excluded)")
 
-    # Set up batch size
     if custom_batch_size:
         batch_size = custom_batch_size
     else:
         available_memory = get_available_memory()
         batch_size = optimize_batch_size(available_memory, config.IMAGE_SIZE)
-
+    config.BATCH_SIZE = batch_size
     print(f"Using batch size: {batch_size}")
 
-    # Create datasets
-    train_dataset, train_size = create_dual_pathway_dataset(
-        config.TRAIN_DIR, features_db, is_training=True
+    # --- Determine the number of features dynamically ---
+    effective_num_features: Optional[int] = None
+    if use_features:
+        if features_db:
+            # Try to infer feature dimension from the first entry if available
+            first_key = next(iter(features_db), None)
+            if first_key and "features_vector" in features_db[first_key]:
+                effective_num_features = len(features_db[first_key]["features_vector"])
+                print(
+                    f"Inferred {effective_num_features} features from the loaded features database."
+                )
+            else:
+                print(
+                    "Warning: Features database found but no feature vectors could be inferred. Setting num_features to 0."
+                )
+                effective_num_features = 0
+        else:
+            print(
+                "Warning: use_features is True but no features database loaded. Setting num_features to 0."
+            )
+            effective_num_features = 0
+    else:
+        effective_num_features = 0  # No features pathway
+
+    # This ensures that even if use_features is True, but no actual features are present,
+    # the dataset creation and model building will correctly handle a zero-dimension feature input.
+    if (
+        effective_num_features is None
+    ):  # Should not happen with the above logic, but safety check
+        effective_num_features = 0
+
+    # --- Load ALL raw data metadata ONCE before the K-fold loop ---
+    print("\nLoading all training data metadata for K-fold splitting...")
+    (
+        all_train_image_paths,
+        all_train_labels,
+        all_train_features_data,
+        total_train_samples_raw,
+    ) = create_dataset(
+        source_data=config.TRAIN_DIR,
+        features_db=features_db,
+        is_training=False,
+        use_features=use_features,
+        num_features=effective_num_features,  # <--- PASSING effective_num_features
+        return_raw_data_metadata=True,
     )
 
-    # Measure dataset performance
-    try:
-        pipeline_time = measure_dataset_performance(train_dataset)
-        if pipeline_time > 0:
-            print(f"Data pipeline throughput: {100 / pipeline_time:.2f} batches/second")
-        else:
-            print("Could not measure data pipeline performance")
-    except Exception as e:
-        print(f"Error measuring dataset performance: {e}")
+    if total_train_samples_raw == 0:
+        raise ValueError(
+            f"No training samples found in {config.TRAIN_DIR}. Please check data path and structure."
+        )
 
-    # Set up manuscript-aware KFold or regular KFold
-    if features_db:
-        # Extract manuscript IDs for GroupKFold to prevent data leakage
-        samples = list(features_db.keys())
+    all_train_labels = np.array(all_train_labels, dtype=np.int32)
+    if all_train_features_data is not None:
+        all_train_features_data = np.array(all_train_features_data, dtype=np.float32)
+    else:  # If use_features is True but no features were loaded, create an empty array of correct (0) shape
+        all_train_features_data = np.empty(
+            (len(all_train_labels), effective_num_features if use_features else 0),
+            dtype=np.float32,
+        )
+
+    kf_split_input = all_train_image_paths
+
+    if (
+        features_db and use_features and effective_num_features > 0
+    ):  # Only use GroupKFold if features are actually used
         manuscript_ids = [
-            extract_manuscript_id(os.path.basename(path)) for path in samples
+            extract_manuscript_id(os.path.basename(path))
+            for path in all_train_image_paths
         ]
-
         unique_manuscripts = set(manuscript_ids)
         print(f"Found {len(unique_manuscripts)} unique manuscripts")
 
         if len(unique_manuscripts) >= n_folds:
             gkf = GroupKFold(n_splits=n_folds)
-            splits = list(gkf.split(samples, groups=manuscript_ids))
+            splits = list(
+                gkf.split(kf_split_input, all_train_labels, groups=manuscript_ids)
+            )
             print(
                 f"Using manuscript-aware GroupKFold with {len(unique_manuscripts)} manuscripts"
             )
@@ -363,55 +339,110 @@ def train_dual_pathway_with_kfold(
                 f"Not enough unique manuscripts ({len(unique_manuscripts)}) for {n_folds} folds, using regular KFold"
             )
             kf = KFold(n_splits=n_folds, shuffle=True, random_state=42)
-            splits = list(kf.split(range(train_size)))
+            splits = list(kf.split(kf_split_input))
     else:
-        # Fallback to regular KFold
         kf = KFold(n_splits=n_folds, shuffle=True, random_state=42)
-        splits = list(kf.split(range(train_size)))
-        print("Using regular KFold (no features database available)")
+        splits = list(kf.split(kf_split_input))
+        print(
+            "Using regular KFold (no features database available or use_features is False/0 features inferred)"
+        )
 
-    # Lists to store results
     fold_models = []
     fold_metrics = []
-
-    # Calculate class weights using ACTUAL training sample counts
-    # Updated with your real training distribution
-    class_counts = [8172, 10000, 9000, 12794]  # St. Gall, Hispanic, Beneventan, Square
-    total = sum(class_counts)
-    class_weights = {
-        i: total / (len(class_counts) * count) for i, count in enumerate(class_counts)
-    }
-    print("Using corrected class weights:", class_weights)
-
-    # Updated class names for monitoring (removed Ambiguous)
-    class_names = ["St. Gall", "Hispanic", "Beneventan", "Square"]
-
-    # Training loop for each fold
-    initial_learning_rate = learning_rate
+    class_names = config.CLASS_NAMES  # Use config.CLASS_NAMES
 
     for fold, (train_idx, val_idx) in enumerate(splits):
-        print(f"\nTraining fold {fold + 1}/{n_folds}")
+        print(f"\n===== Training fold {fold + 1}/{n_folds} =====")
 
-        # Adjust learning rate based on previous fold performance
-        if fold > 0 and len(fold_metrics) > 0 and fold_metrics[-1] is not None:
-            prev_val_loss = fold_metrics[-1].get("test_loss", 1.0)  # Default fallback
-            if prev_val_loss > np.mean([m["test_loss"] for m in fold_metrics[:-1]]):
-                initial_learning_rate *= 0.8
-                print(f"Reducing learning rate to {initial_learning_rate}")
+        fold_train_paths = np.array(all_train_image_paths)[train_idx].tolist()
+        fold_train_labels = all_train_labels[train_idx]
+        fold_train_features = all_train_features_data[train_idx]
 
-        # Create fold-specific datasets
-        train_fold = train_dataset.skip(val_idx[0]).take(len(train_idx))
-        val_fold = train_dataset.skip(train_idx[-1]).take(len(val_idx))
+        fold_val_paths = np.array(all_train_image_paths)[val_idx].tolist()
+        fold_val_labels = all_train_labels[val_idx]
+        fold_val_features = all_train_features_data[val_idx]
 
-        # Create and compile model with correct number of classes
+        # Calculate class distribution for this fold
+        unique_labels, counts = np.unique(fold_train_labels, return_counts=True)
+        current_class_counts = dict(zip(unique_labels, counts))
+        current_total_train_samples = len(fold_train_labels)
+
+        # Calculate much more aggressive class weights
+        max_count = max(current_class_counts.values())
+        current_class_weights = {}
+        for i in range(num_classes):
+            count = current_class_counts.get(i, 1)
+            # Use square root of the ratio to moderate but still emphasize minority classes
+            weight = np.sqrt(max_count / count)
+            # Then scale up the entire range
+            current_class_weights[i] = (
+                weight * 3.0
+            )  # Scale factor to make weights more impactful
+
+        print("Using AGGRESSIVE class weights for this fold:", current_class_weights)
+
+        train_fold_dataset, current_train_size = create_dataset(
+            source_data=(
+                fold_train_paths,
+                fold_train_labels.tolist(),
+                fold_train_features.tolist()
+                if use_features and effective_num_features > 0
+                else None,
+            ),
+            features_db=features_db,
+            is_training=True,
+            batch_size=batch_size,
+            use_features=use_features,
+            num_features=effective_num_features,  # <--- PASSING effective_num_features
+            return_raw_data_metadata=False,
+        )
+
+        val_fold_dataset, current_val_size = create_dataset(
+            source_data=(
+                fold_val_paths,
+                fold_val_labels.tolist(),
+                fold_val_features.tolist()
+                if use_features and effective_num_features > 0
+                else None,
+            ),
+            features_db=features_db,
+            is_training=False,
+            batch_size=batch_size,
+            use_features=use_features,
+            num_features=effective_num_features,  # <--- PASSING effective_num_features
+            return_raw_data_metadata=False,
+        )
+
+        if current_val_size == 0:
+            print(
+                f"WARNING: Validation set for fold {fold + 1} is empty. Skipping this fold."
+            )
+            fold_metrics.append(None)
+            fold_models.append(None)
+            continue
+
+        print(
+            f"Fold {fold + 1} - Training samples: {current_train_size}, Validation samples: {current_val_size}"
+        )
+
+        train_steps_per_epoch = int(np.ceil(current_train_size / batch_size))
+        val_steps_per_epoch = int(np.ceil(current_val_size / batch_size))
+        if train_steps_per_epoch == 0 and current_train_size > 0:
+            train_steps_per_epoch = 1
+        if val_steps_per_epoch == 0 and current_val_size > 0:
+            val_steps_per_epoch = 1
+
+        # Create and compile model
         model = create_dual_pathway_model(
             architecture=architecture,
             use_features=use_features,
-            num_features=6,
-            num_classes=num_classes,  # Pass correct number of classes
+            num_features=effective_num_features
+            if use_features
+            else None,  # Pass num_features to model creator
+            num_classes=num_classes,
+            input_shape=config.IMAGE_SIZE + (3,),
         )
 
-        # Check for existing checkpoint
         model_dir = os.path.join(config.MODELS_DIR, "dual_pathway")
         os.makedirs(model_dir, exist_ok=True)
         checkpoint_path = load_latest_checkpoint(model_dir)
@@ -422,7 +453,6 @@ def train_dual_pathway_with_kfold(
             except Exception as e:
                 print(f"Could not load checkpoint: {e}. Starting fresh.")
 
-        # Set up callbacks (preserve all your existing monitoring)
         timestamp_fold = datetime.now().strftime("%Y%m%d_%H%M%S")
 
         callbacks = [
@@ -435,10 +465,11 @@ def train_dual_pathway_with_kfold(
             ),
             ModelCheckpoint(
                 os.path.join(
-                    model_dir, f"model_fold{fold + 1}_{timestamp_fold}.weights.h5"
+                    model_dir,
+                    f"{dataset_type}_model_fold{fold + 1}_{timestamp_fold}.weights.h5",
                 ),
-                monitor="val_loss",
-                save_best_only=True,
+                monitor="val_loss",  # ✅ These parameters need to be INSIDE ModelCheckpoint
+                save_best_only=True,  # ✅ Not after the closing parenthesis
                 save_weights_only=True,
                 verbose=1,
                 mode="min",
@@ -446,25 +477,22 @@ def train_dual_pathway_with_kfold(
             ),
             TensorBoard(
                 log_dir=os.path.join(
-                    config.LOGS_DIR, f"fold{fold + 1}_{timestamp_fold}"
+                    config.LOGS_DIR,
+                    f"{dataset_type}_fold{fold + 1}_{timestamp_fold}",  # Also add dataset_type here
                 ),
                 histogram_freq=1,
             ),
             MemoryMonitor(print_interval=1),
             ClassMetricsCallback(
-                val_fold,
-                class_names=class_names,  # Updated for 4 classes
+                val_fold_dataset,
+                class_names=class_names,
             ),
             PerformanceCallback(),
         ]
-
-        # Initial training phase
-        lr_schedule = create_lr_schedule(initial_learning_rate, train_size, batch_size)
-
         model.compile(
             optimizer=tf.keras.optimizers.Adam(
-                learning_rate=initial_learning_rate,  # Just use constant rate
-                clipnorm=1.0,  # Add gradient clipping
+                learning_rate=learning_rate,
+                clipnorm=1.0,
             ),
             loss="sparse_categorical_crossentropy",
             metrics=["accuracy"],
@@ -472,92 +500,142 @@ def train_dual_pathway_with_kfold(
 
         print(f"\nStarting initial training phase for fold {fold + 1}...")
         history = model.fit(
-            train_fold,
+            train_fold_dataset,
             epochs=epochs,
-            validation_data=val_fold,
+            steps_per_epoch=train_steps_per_epoch,
+            validation_data=val_fold_dataset,
+            validation_steps=val_steps_per_epoch,
             callbacks=callbacks,
-            class_weight=class_weights,
-            validation_freq=2,  # Validate every 2 epochs
+            class_weight=current_class_weights,
+            validation_freq=2,
+            verbose=1,
         )
 
-        # Progressive fine-tuning (keep your existing logic)
+        # FIXED FINE-TUNING SECTION
         if fine_tuning:
-            base_model = model.get_layer(architecture)
+            # Access backbone through the document model
+            print(f"Model attributes: {dir(model)}")
+            print(f"Has document_model: {hasattr(model, 'document_model')}")
+            print(f"Has document_pathway: {hasattr(model, 'document_pathway')}")
+            backbone = model.document_model.backbone
 
-            # Phase 1: Top block
             print(f"\nStarting fine-tuning phase 1 for fold {fold + 1}...")
-            base_model.trainable = True
+            backbone.trainable = True
 
-            trainable_layers = 15 if architecture == "resnet50" else 4
-            for layer in base_model.layers[:-trainable_layers]:
-                layer.trainable = False
+            # Find all ResNet50 layers by name pattern (they start with 'conv')
+            resnet_layers = [
+                layer for layer in backbone.layers if layer.name.startswith("conv")
+            ]
 
-            model.compile(
-                optimizer=tf.keras.optimizers.Adam(
-                    learning_rate=fine_tuning_lr, clipnorm=1.0
-                ),
-                loss="sparse_categorical_crossentropy",
-                metrics=["accuracy"],
-            )
+            if not resnet_layers:
+                print(
+                    "Warning: No ResNet layers found for fine-tuning. Skipping fine-tuning."
+                )
+            else:
+                print(f"Found {len(resnet_layers)} ResNet layers for fine-tuning")
 
-            ft_history1 = model.fit(
-                train_fold,
-                epochs=int(fine_tuning_epochs / 3),
-                validation_data=val_fold,
-                callbacks=callbacks,
-                class_weight=class_weights,
-                validation_freq=2,
-            )
+                # Phase 1: Fine-tune top layers
+                print(f"\nStarting fine-tuning phase 1 for fold {fold + 1}...")
 
-            # Phase 2: More layers
-            print(f"\nStarting fine-tuning phase 2 for fold {fold + 1}...")
+                trainable_layers = 15 if architecture == "resnet50" else 4
 
-            trainable_layers = 30 if architecture == "resnet50" else 8
-            for layer in base_model.layers[:-trainable_layers]:
-                layer.trainable = False
+                # First, freeze all ResNet layers
+                for layer in resnet_layers:
+                    layer.trainable = False
 
-            model.compile(
-                optimizer=tf.keras.optimizers.Adam(
-                    learning_rate=fine_tuning_lr / 2, clipnorm=1.0
-                ),
-                loss="sparse_categorical_crossentropy",
-                metrics=["accuracy"],
-            )
+                # Then unfreeze the top N layers
+                for layer in resnet_layers[-trainable_layers:]:
+                    layer.trainable = True
 
-            ft_history2 = model.fit(
-                train_fold,
-                epochs=int(fine_tuning_epochs * 2 / 3),
-                validation_data=val_fold,
-                callbacks=callbacks,
-                class_weight=class_weights,
-                validation_freq=2,
-            )
+                model.compile(
+                    optimizer=tf.keras.optimizers.Adam(
+                        learning_rate=fine_tuning_lr, clipnorm=1.0
+                    ),
+                    loss="sparse_categorical_crossentropy",
+                    metrics=["accuracy"],
+                )
 
-        # Evaluate and visualize (keep your existing functions)
-        val_metrics = evaluate_dual_pathway_model(model, val_fold, features_db)
+                ft_history1 = model.fit(
+                    train_fold_dataset,
+                    epochs=int(fine_tuning_epochs / 3),
+                    steps_per_epoch=train_steps_per_epoch,
+                    validation_data=val_fold_dataset,
+                    validation_steps=val_steps_per_epoch,
+                    callbacks=callbacks,
+                    class_weight=current_class_weights,
+                    validation_freq=2,
+                    verbose=1,
+                )
+
+                # Phase 2: Fine-tune more layers
+                print(f"\nStarting fine-tuning phase 2 for fold {fold + 1}...")
+
+                trainable_layers = 30 if architecture == "resnet50" else 8
+
+                # Freeze all ResNet layers first
+                for layer in resnet_layers:
+                    layer.trainable = False
+
+                # Then unfreeze more layers
+                for layer in resnet_layers[-trainable_layers:]:
+                    layer.trainable = True
+
+                model.compile(
+                    optimizer=tf.keras.optimizers.Adam(
+                        learning_rate=fine_tuning_lr / 2, clipnorm=1.0
+                    ),
+                    loss="sparse_categorical_crossentropy",
+                    metrics=["accuracy"],
+                )
+
+                ft_history2 = model.fit(
+                    train_fold_dataset,
+                    epochs=int(fine_tuning_epochs * 2 / 3),
+                    steps_per_epoch=train_steps_per_epoch,
+                    validation_data=val_fold_dataset,
+                    validation_steps=val_steps_per_epoch,
+                    callbacks=callbacks,
+                    class_weight=current_class_weights,
+                    validation_freq=2,
+                    verbose=1,
+                )
+
+        val_metrics = evaluate_dual_pathway_model(model, val_fold_dataset, features_db)
         fold_metrics.append(val_metrics)
         fold_models.append(model)
-        visualize_dual_pathway_features(model, val_fold)
+        visualize_dual_pathway_features(model, val_fold_dataset)
 
-    # Print average metrics - commented out for testing of new trainings
-    # avg_acc = np.mean([m["test_accuracy"] for m in fold_metrics])
-    # std_acc = np.std([m["test_accuracy"] for m in fold_metrics])
-    # print(f"\nAverage accuracy across folds: {avg_acc:.4f} ± {std_acc:.4f}")
-    model_save_path = os.path.join(
-        model_dir, f"final_model_fold{fold + 1}_{timestamp_fold}.h5"
-    )
-    model.save(model_save_path)  # Save full model (architecture + weights)
-
-    print(f"Model saved to: {model_save_path}")
     print(f"\n🎉 Training completed successfully!")
     print(f"Trained {len(fold_models)} models across {n_folds} folds")
 
-    # Print per-class performance summary
-    print("\nFinal model summary:")
+    print("\nFinal training summary:")
     print(f"Architecture: {architecture}")
     print(f"Number of classes: {num_classes}")
     print(f"Class names: {class_names}")
-    print(f"Class weights used: {class_weights}")
+
+    if fold_metrics and all(m is not None for m in fold_metrics):
+        test_accuracies = [
+            m.get("test_accuracy")
+            for m in fold_metrics
+            if m is not None and "test_accuracy" in m
+        ]
+        test_losses = [
+            m.get("test_loss")
+            for m in fold_metrics
+            if m is not None and "test_loss" in m
+        ]
+
+        if test_accuracies:
+            avg_test_accuracy = np.mean(test_accuracies)
+            std_test_accuracy = np.std(test_accuracies)
+            print(
+                f"\nAverage test accuracy across folds: {avg_test_accuracy:.4f} ± {std_test_accuracy:.4f}"
+            )
+        if test_losses:
+            avg_test_loss = np.mean(test_losses)
+            print(f"Average test loss across folds: {avg_test_loss:.4f}")
+    else:
+        print("\nNo valid fold metrics to average.")
 
     return fold_models
 
@@ -571,8 +649,10 @@ def main():
     parser.add_argument(
         "--use_features", action="store_true", help="Use extracted features"
     )
-    parser.add_argument("--n_folds", type=int, default=5, help="Number of CV folds")
-    parser.add_argument("--epochs", type=int, default=50, help="Training epochs")
+    parser.add_argument(
+        "--n_folds", type=int, default=3, help="Number of CV folds"
+    )  # return to 5 for full scale run
+    parser.add_argument("--epochs", type=int, default=10, help="Training epochs")
     parser.add_argument(
         "--learning_rate", type=float, default=0.0001, help="Learning rate"
     )
@@ -583,23 +663,64 @@ def main():
         "--fine_tuning", action="store_true", default=True, help="Enable fine-tuning"
     )
     parser.add_argument(
-        "--fine_tuning_epochs", type=int, default=15, help="Fine-tuning epochs"
+        "--fine_tuning_epochs",
+        type=int,
+        default=3,
+        help="Fine-tuning epochs",
+    )
+    parser.add_argument(
+        "--dataset_type",
+        default="global",
+        choices=["global", "local"],
+        help="Dataset type (global or local)",
     )
 
     args = parser.parse_args()
 
+    # Configure paths based on dataset type
+    if args.dataset_type == "global":
+        data_root = os.path.join(
+            config.POSSUMM_ROOT, "dataset", "global_dataset", "cropped_raw"
+        )
+        expected_features = 10
+    else:  # local
+        data_root = os.path.join(
+            config.POSSUMM_ROOT, "dataset", "local_dataset", "cropped_raw"
+        )
+        expected_features = 8
+
+    # Validate dataset exists
+    if not os.path.exists(data_root):
+        print(f"❌ Dataset not found: {data_root}")
+        print(f"Make sure you've run preprocessing for {args.dataset_type} dataset")
+        sys.exit(1)
+
+    # Override config paths
+    config.PROCESSED_DATA_ROOT = data_root
+    config.TRAIN_DIR = os.path.join(data_root, "train")
+    config.VAL_DIR = os.path.join(data_root, "validation")
+    config.TEST_DIR = os.path.join(data_root, "test")
+    config.FEATURES_DB_PATH = os.path.join(data_root, "features_db.pkl")
+
+    # Update model/log naming
+    dataset_type = args.dataset_type
+
     print("POSSUMM Dual Pathway Training")
     print("=" * 50)
     print(f"Training configuration:")
+    print(f"  Dataset type: {args.dataset_type}")  # ✅ ADD THIS LINE
+    print(f"  Data root: {data_root}")  # ✅ ADD THIS LINE
     print(f"  Architecture: {args.architecture}")
     print(f"  Number of classes: {args.num_classes}")
     print(f"  K-folds: {args.n_folds}")
     print(f"  Epochs: {args.epochs}")
     print(f"  Learning rate: {args.learning_rate}")
     print(f"  Fine-tuning: {args.fine_tuning}")
+    print(f"  Expected features: {expected_features}")  # ✅ ADD THIS LINE
 
     # Load features database
-    features_path = os.path.join(config.OUTPUT_DIR, "features_db.pkl")
+    features_path = config.FEATURES_DB_PATH
+    features_db = None
     if os.path.exists(features_path):
         with open(features_path, "rb") as f:
             features_db = pickle.load(f)
@@ -621,7 +742,6 @@ def main():
             )
             print("Make sure preprocessing was run with exclude_ambiguous=True")
     else:
-        features_db = None
         print("No features database found, proceeding without extracted features")
 
     # Verify data directories
@@ -645,13 +765,14 @@ def main():
     print(f"Models saved to: {config.MODELS_DIR}")
     print(f"Logs saved to: {config.LOGS_DIR}")
 
-    # Save a summary of the training session
     summary_path = os.path.join(config.MODELS_DIR, f"training_summary_{timestamp}.txt")
     with open(summary_path, "w") as f:
         f.write(f"POSSUMM Training Summary - {timestamp}\n")
         f.write("=" * 50 + "\n")
         f.write(f"Architecture: {args.architecture}\n")
-        f.write(f"Classes: 4 (St. Gall, Hispanic, Beneventan, Square)\n")
+        f.write(
+            f"Classes: {args.num_classes} ({', '.join(config.CLASS_NAMES)})\n"
+        )  # Use config.CLASS_NAMES here
         f.write(f"K-folds: {args.n_folds}\n")
         f.write(f"Epochs: {args.epochs}\n")
         f.write(f"Features DB samples: {len(features_db) if features_db else 0}\n")

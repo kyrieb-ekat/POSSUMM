@@ -17,3 +17,7 @@ backend/dataset/local_dataset/raw_dataset/
 backend/dataset/local_dataset/test_run/
 backend/dataset/global_dataset/test_run
 backend/dataset/
+backend/src/logs/
+backend/src/models
+backend/logs
+backend/postprocessing/clamm_dataset/
