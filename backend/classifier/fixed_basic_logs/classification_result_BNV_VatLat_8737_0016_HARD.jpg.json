@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/shiny/BNV_VatLat_8737_0016_HARD.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/dual_pathway/local_model_fold1_20250615_135420.weights.h5",
+  "results": {
+    "predicted_class": 0,
+    "predicted_name": "St. Gall",
+    "confidence": 0.2725251317024231,
+    "all_scores": [
+      0.2725251317024231,
+      0.20157170295715332,
+      0.27023249864578247,
+      0.2556706368923187
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

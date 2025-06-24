@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/shiny/SQRBibDeLArsenal_Ms-608_re\u0301serve_14v.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/dual_pathway/global_model_fold2_20250615_135939.weights.h5",
+  "results": {
+    "predicted_class": 0,
+    "predicted_name": "St. Gall",
+    "confidence": 0.30649107694625854,
+    "all_scores": [
+      0.30649107694625854,
+      0.29564645886421204,
+      0.20042791962623596,
+      0.19743457436561584
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

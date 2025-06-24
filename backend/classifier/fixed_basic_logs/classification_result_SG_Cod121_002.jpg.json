@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/SG_Cod121_002.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.5226349830627441,
+    "all_scores": [
+      0.10570976138114929,
+      0.10767701268196106,
+      0.26397818326950073,
+      0.5226349830627441
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

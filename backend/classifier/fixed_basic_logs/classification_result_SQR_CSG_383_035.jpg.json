@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/shiny/SQR_CSG_383_035.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/dual_pathway/local_model_fold2_20250615_135939.weights.h5",
+  "results": {
+    "predicted_class": 0,
+    "predicted_name": "St. Gall",
+    "confidence": 0.3214315176010132,
+    "all_scores": [
+      0.3214315176010132,
+      0.22734740376472473,
+      0.21150603890419006,
+      0.23971502482891083
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

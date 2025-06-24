@@ -8,11 +8,11 @@ This guide covers the enhanced classification and testing scripts for POSSUMM mo
 
 ## 📋 Script Summary
 
-| Script | Purpose | Best For |
-|--------|---------|----------|
-| `fixed_basic_classifier.py` | Classify single image with one model | Quick testing, validation |
-| `single_model_tester.py` | Test one model on all images | Model performance analysis |
-| `batch_model_tester.py` | Test all models on all images | Comprehensive comparison |
+| Script                      | Purpose                              | Best For                   |
+| --------------------------- | ------------------------------------ | -------------------------- |
+| `fixed_basic_classifier.py` | Classify single image with one model | Quick testing, validation  |
+| `single_model_tester.py`    | Test one model on all images         | Model performance analysis |
+| `batch_model_tester.py`     | Test all models on all images        | Comprehensive comparison   |
 
 ---
 
@@ -21,10 +21,12 @@ This guide covers the enhanced classification and testing scripts for POSSUMM mo
 **Run from:** `/Users/kyriebouressa/Documents/POSSUMM/backend/classifier/`
 
 **Required files in directory:**
+
 - `working_dual_pathway.py` (copied from training directory)
 - `config.py` (copied from training directory)
 
 **Copy files if needed:**
+
 ```bash
 cp ../src/training/working_dual_pathway.py .
 cp ../src/training/config.py .
@@ -35,9 +37,11 @@ cp ../src/training/config.py .
 ## 🎯 Single Image Classification
 
 ### `fixed_basic_classifier.py`
+
 **Purpose:** Classify one image with your best model
 
 #### Basic Usage:
+
 ```bash
 python fixed_basic_classifier.py \
   --image /path/to/manuscript.jpg \
@@ -45,6 +49,7 @@ python fixed_basic_classifier.py \
 ```
 
 #### Examples:
+
 ```bash
 # Test with your best global model
 python fixed_basic_classifier.py \
@@ -59,6 +64,7 @@ python fixed_basic_classifier.py \
 ```
 
 #### Output:
+
 - Console display with prediction and confidence
 - JSON file with detailed results
 - Confidence scores for all 4 classes
@@ -68,16 +74,19 @@ python fixed_basic_classifier.py \
 ## 📊 Single Model Testing
 
 ### `single_model_tester.py`
+
 **Purpose:** Test one model against all images in a directory
 
 #### Basic Usage:
+
 ```bash
 python single_model_tester.py \
-  --model /path/to/model.weights.h5 \
-  --images_dir /path/to/images/
+  --model /path/to/model.weights.h5 \ # /Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5
+  --images_dir /path/to/images/ # /Users/ekaterina/Documents/POSSUMM/backend/mclassifier/new_images/shiny
 ```
 
 #### Examples:
+
 ```bash
 # Test best model on all new images
 python single_model_tester.py \
@@ -98,6 +107,7 @@ python single_model_tester.py \
 ```
 
 #### Output Files:
+
 - **CSV:** `single_model_test_[model]_results.csv` - Main results with all class probabilities
 - **JSON:** `single_model_test_[model]_results.json` - Detailed data
 - **Summary:** `single_model_test_[model]_summary.txt` - Performance statistics
@@ -107,9 +117,11 @@ python single_model_tester.py \
 ## 🔄 Batch Model Testing
 
 ### `batch_model_tester.py`
+
 **Purpose:** Test multiple models against multiple images
 
 #### Basic Usage:
+
 ```bash
 python batch_model_tester.py \
   --models_dir /path/to/models/ \
@@ -117,6 +129,7 @@ python batch_model_tester.py \
 ```
 
 #### Examples:
+
 ```bash
 # Test all models in training directory
 python batch_model_tester.py \
@@ -125,9 +138,11 @@ python batch_model_tester.py \
 
 # Test models in separate directory
 python batch_model_tester.py \
-  --models_dir ../models/local \
-  --images_dir ./new_images \
-  --output local_models_batch.json
+  --models_dir ../models/local \ # /Users/ekaterina/Documents/POSSUMM/backend/models/global
+  --images_dir ./new_images \  # /Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/shiny
+  --output ../models/global/testing/global_models_test2.json
+
+  python batch_model_tester.py --models_dir ../models/global --images_dir ./new_images/shiny/ --output ../models/global/testing_global_models_test2.json
 
 # Quick test run (limited models/images)
 python batch_model_tester.py \
@@ -144,7 +159,8 @@ python batch_model_tester.py \
 ```
 
 #### Output Files:
-- **Main CSV:** `batch_test_results.csv` - Model × Image × Classifications  
+
+- **Main CSV:** `batch_test_results.csv` - Model × Image × Classifications
 - **Simple CSV:** `batch_test_results_simple.csv` - Essential columns only
 - **JSON:** `batch_test_results.json` - Full detailed data
 - **Analysis Reports:** `batch_test_analysis/` directory with:
@@ -158,18 +174,20 @@ python batch_model_tester.py \
 ## 🔍 Understanding Output
 
 ### Main CSV Format:
-| Column | Description | Example |
-|--------|-------------|---------|
-| `model_name` | Model filename | `global_model_fold1_best.weights.h5` |
-| `image_name` | Image filename | `BodLit202_3r.jpg` |
-| `predicted_class` | Top prediction | `Beneventan` |
-| `confidence` | Prediction confidence | `0.995` |
-| `st_gall_prob` | St. Gall probability | `0.005` |
-| `hispanic_prob` | Hispanic probability | `0.000` |
-| `beneventan_prob` | Beneventan probability | `0.995` |
-| `square_prob` | Square probability | `0.000` |
+
+| Column            | Description            | Example                              |
+| ----------------- | ---------------------- | ------------------------------------ |
+| `model_name`      | Model filename         | `global_model_fold1_best.weights.h5` |
+| `image_name`      | Image filename         | `BodLit202_3r.jpg`                   |
+| `predicted_class` | Top prediction         | `Beneventan`                         |
+| `confidence`      | Prediction confidence  | `0.995`                              |
+| `st_gall_prob`    | St. Gall probability   | `0.005`                              |
+| `hispanic_prob`   | Hispanic probability   | `0.000`                              |
+| `beneventan_prob` | Beneventan probability | `0.995`                              |
+| `square_prob`     | Square probability     | `0.000`                              |
 
 ### Model Types Detected:
+
 - **`global`** - Models with "global" in name or 2025 dates (anti-overfitting)
 - **`local`** - Models with "local" in name (fixed_robust_training)
 - **`standard`** - Older models or unclear type
@@ -181,22 +199,25 @@ python batch_model_tester.py \
 All scripts automatically handle different model architectures:
 
 ### Architecture Fallbacks:
+
 1. **Working dual-pathway** (current training architecture)
 2. **Alternative** (older `features_dense_1` naming)
 3. **Legacy** (very basic architecture)
 4. **Image-only** (no features, last resort)
 
 ### Feature Dimension Detection:
+
 - **Global models:** 10 features (anti-overfitting training)
 - **Local models:** 8 features (fixed_robust_training)
 - **Standard models:** 6 features (default)
 
 ### Example Console Output:
+
 ```
 🔧 Analyzing model: model_fold1_20250619_201514_final.weights.h5
    🔄 Trying standard_6feat: 6 features, working_dual_pathway architecture
       ❌ Weight loading failed: Layer 'feature_dense_1' expected 2 variables...
-   🔄 Trying standard_alternative: 6 features, alternative architecture  
+   🔄 Trying standard_alternative: 6 features, alternative architecture
       ✅ SUCCESS! Weights loaded with standard_alternative
 ```
 
@@ -205,6 +226,7 @@ All scripts automatically handle different model architectures:
 ## 🎯 Common Use Cases
 
 ### 1. **Test Your Best Model**
+
 ```bash
 python single_model_tester.py \
   --model ../src/training/global_model_fold1_20250620_131657_best.weights.h5 \
@@ -212,6 +234,7 @@ python single_model_tester.py \
 ```
 
 ### 2. **Compare Global vs Local Models**
+
 ```bash
 # Test all models, then filter CSV by model_type column
 python batch_model_tester.py \
@@ -220,6 +243,7 @@ python batch_model_tester.py \
 ```
 
 ### 3. **Validate Single Difficult Image**
+
 ```bash
 python fixed_basic_classifier.py \
   --image ./problematic_manuscript.jpg \
@@ -227,6 +251,7 @@ python fixed_basic_classifier.py \
 ```
 
 ### 4. **Quick Model Comparison**
+
 ```bash
 python batch_model_tester.py \
   --models_dir ../src/training \
@@ -240,21 +265,25 @@ python batch_model_tester.py \
 ## 🚨 Troubleshooting
 
 ### **No models found:**
+
 - Check directory path
 - Verify model file extensions (`.h5`, `.weights.h5`)
 - Use `ls /path/to/models/*.h5` to check
 
 ### **No images found:**
-- Check directory path  
+
+- Check directory path
 - Verify image extensions (`.jpg`, `.jpeg`, `.png`, `.jp2`)
 - Script searches recursively in subdirectories
 
 ### **Architecture loading errors:**
+
 - Scripts will try multiple architectures automatically
 - Check console output for which architecture succeeded
 - Copy `working_dual_pathway.py` and `config.py` to current directory
 
 ### **Memory issues:**
+
 - Use `--max_models` and `--max_images` to limit scope
 - Models are cleared from memory between tests
 
@@ -263,20 +292,23 @@ python batch_model_tester.py \
 ## 📊 Performance Interpretation
 
 ### **Confidence Levels:**
+
 - **80%+**: High confidence ✅
 - **65-80%**: Good confidence ⚠️
 - **<65%**: Needs review ❌
 
 ### **Expected Accuracy:**
+
 - **Global models:** 95%+ (anti-overfitting trained)
 - **Local models:** Variable (depends on local features)
 - **Older models:** 60-80% (earlier architectures)
 
 ### **Class Confusions (Normal):**
+
 - **Beneventan ↔ Hispanic:** Regional script similarities
 - **St. Gall ↔ Beneventan:** Complex early notation overlaps
 - **Square:** Should be distinct from others
 
 ---
 
-*Last updated: Based on enhanced robust architecture detection system*
+_Last updated: Based on enhanced robust architecture detection system_

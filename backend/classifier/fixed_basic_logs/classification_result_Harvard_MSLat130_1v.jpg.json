@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/Harvard_MSLat130_1v.jpg",
+  "model_path": "../src/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.299276202917099,
+    "all_scores": [
+      0.2534159719944,
+      0.22727574408054352,
+      0.22003203630447388,
+      0.299276202917099
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

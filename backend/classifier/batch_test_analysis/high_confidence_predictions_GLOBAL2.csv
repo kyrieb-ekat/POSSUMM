@@ -1,0 +1,5 @@
+model_name,Hispanic
+global_model_fold1_20250620_131657_best.weights.h5,1
+global_model_fold1_20250620_131657_final.weights.h5,1
+global_model_fold2_20250620_131657_best.weights.h5,1
+global_model_fold2_20250620_131657_final.weights.h5,1

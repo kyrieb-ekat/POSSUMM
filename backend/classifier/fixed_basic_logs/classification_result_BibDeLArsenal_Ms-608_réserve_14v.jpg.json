@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/BibDeLArsenal_Ms-608_r\u00e9serve_14v.jpg",
+  "model_path": "../src/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.325872540473938,
+    "all_scores": [
+      0.23546381294727325,
+      0.23179790377616882,
+      0.20686574280261993,
+      0.325872540473938
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

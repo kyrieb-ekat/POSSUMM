@@ -4,23 +4,20 @@ SINGLE MODEL TEST SUMMARY
 Model: model_fold1_20250619_201514_final.weights.h5
 Architecture Used: standard_10feat
 Features: 10
-Images Tested: 22
+Images Tested: 18
 Total Time: 0.1 minutes
 Average Time per Image: 0.19 seconds
 
-Success Rate: 22/22 (100.0%)
+Success Rate: 18/18 (100.0%)
 
 PREDICTION DISTRIBUTION:
 -------------------------
-Beneventan: 8 (36.4%)
-Hispanic: 2 (9.1%)
-Square: 5 (22.7%)
-St. Gall: 7 (31.8%)
+Square: 18 (100.0%)
 
 CONFIDENCE STATISTICS:
 --------------------
-Mean: 0.704
-Std:  0.163
-Min:  0.434
-Max:  0.974
-High confidence (>80%): 8/22 (36.4%)
+Mean: 0.521
+Std:  0.043
+Min:  0.444
+Max:  0.600
+High confidence (>80%): 0/18 (0.0%)

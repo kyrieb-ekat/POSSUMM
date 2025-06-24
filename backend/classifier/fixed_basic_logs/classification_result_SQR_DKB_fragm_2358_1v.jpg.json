@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/shiny/SQR_DKB_fragm_2358_1v.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.46707141399383545,
+    "all_scores": [
+      0.11455599218606949,
+      0.15959316492080688,
+      0.2587794065475464,
+      0.46707141399383545
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

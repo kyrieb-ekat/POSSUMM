@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/shiny/SG_CSG_359_005.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/dual_pathway/global_model_fold1_20250615_135422.weights.h5",
+  "results": {
+    "predicted_class": 2,
+    "predicted_name": "Beneventan",
+    "confidence": 0.26824134588241577,
+    "all_scores": [
+      0.2528795599937439,
+      0.2555447816848755,
+      0.26824134588241577,
+      0.22333434224128723
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

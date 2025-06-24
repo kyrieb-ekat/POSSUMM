@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/blend/LaudMisc78_1r.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.4524124562740326,
+    "all_scores": [
+      0.09340015053749084,
+      0.17200295627117157,
+      0.28218451142311096,
+      0.4524124562740326
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

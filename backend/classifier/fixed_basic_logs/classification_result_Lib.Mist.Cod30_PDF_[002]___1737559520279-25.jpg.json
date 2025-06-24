@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/blend/Lib.Mist.Cod30_PDF_[002]___1737559520279-25.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.5294533371925354,
+    "all_scores": [
+      0.10171496123075485,
+      0.12370413541793823,
+      0.2451275885105133,
+      0.5294533371925354
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

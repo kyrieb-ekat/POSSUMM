@@ -1,0 +1,16 @@
+{
+  "image_path": "../classifier/new_images/shiny/BNVHarvard_MSLat130_1v.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.47534850239753723,
+    "all_scores": [
+      0.1172117218375206,
+      0.1313944011926651,
+      0.27604544162750244,
+      0.47534850239753723
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

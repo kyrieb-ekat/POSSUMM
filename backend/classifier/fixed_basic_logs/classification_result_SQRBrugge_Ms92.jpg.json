@@ -1,0 +1,16 @@
+{
+  "image_path": "/Users/ekaterina/Documents/POSSUMM/backend/classifier/new_images/shiny/SQRBrugge_Ms92.jpg",
+  "model_path": "/Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.47775328159332275,
+    "all_scores": [
+      0.10169857740402222,
+      0.12243442982435226,
+      0.29811373353004456,
+      0.47775328159332275
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}
