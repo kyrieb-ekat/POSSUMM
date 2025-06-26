@@ -1,0 +1,25 @@
+POSSUMM DISAMBIGUATION LOG
+========================================
+
+Initial prediction: 0.364
+Final prediction: 0.364
+Iterations: 3
+Trigger reason: always_disambiguate
+
+Iteration History:
+--------------------
+Iteration 0:
+  Selected: Hispanic
+  Max probability: 0.364
+  Samples shown: 4
+
+Iteration 1:
+  Selected: Hispanic
+  Max probability: 0.364
+  Samples shown: 4
+
+Iteration 2:
+  Selected: Beneventan
+  Max probability: 0.364
+  Samples shown: 4
+
