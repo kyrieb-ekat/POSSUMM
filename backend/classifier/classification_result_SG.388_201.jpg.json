@@ -1,0 +1,16 @@
+{
+  "image_path": "./new_images/shiny/SG.388_201.jpg",
+  "model_path": "../models/global/global_model_fold1_20250620_083229_best.weights.h5",
+  "results": {
+    "predicted_class": 0,
+    "predicted_name": "St. Gall",
+    "confidence": 0.29414692521095276,
+    "all_scores": [
+      0.29414692521095276,
+      0.16049110889434814,
+      0.26762914657592773,
+      0.27773284912109375
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

@@ -23,3 +23,6 @@ backend/src/logs/
 backend/src/models
 backend/logs
 backend/postprocessing/clamm_dataset/
+backend/src/disambiguation/sample_images/
+backend/src/disambiguation/static/
+backend/src/disambiguation/uploads

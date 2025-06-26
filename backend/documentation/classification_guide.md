@@ -91,7 +91,9 @@ python single_model_tester.py \
 # Test best model on all new images
 python single_model_tester.py \
   --model ../src/training/global_model_fold1_20250620_131657_best.weights.h5 \
-  --images_dir ./new_images
+  --images_dir ./new_images/shiny
+
+python single_model_tester.py --model ../src/training/global_model_fold1_20250620_131657_best.weights.h5 --images_dir ./new_images/shiny
 
 # Quick test (limit images)
 python single_model_tester.py \
