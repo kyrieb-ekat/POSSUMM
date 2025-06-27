@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
-# disambiguation_api.py
 """
 Complete API pipeline for POSSUMM classification with disambiguation.
 Handles: Upload → Classify → Disambiguate → Final Result
+WITH DYNAMIC MODEL LOADING AND MANAGEMENT!
 """
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -15,12 +14,45 @@ import os
 import uuid
 import json
 import shutil
+import sys
 from pathlib import Path
 from PIL import Image
 import uvicorn
 import asyncio
 import numpy as np
 from datetime import datetime
+
+# Add classifier directory to path
+SCRIPT_DIR = Path(__file__).parent
+CLASSIFIER_DIR = SCRIPT_DIR / "classifier"
+sys.path.insert(0, str(CLASSIFIER_DIR))
+
+# Import your trained model system
+try:
+    # Try multiple import paths to find your ModernizedClassifier
+    try:
+        from classification import ModernizedClassifier
+        print("✅ Successfully imported from classification package")
+    except ImportError:
+        try:
+            from classification.modernized_classifier import ModernizedClassifier
+            print("✅ Successfully imported from classification.modernized_classifier")
+        except ImportError:
+            try:
+                from modernized_classifier import ModernizedClassifier
+                print("✅ Successfully imported from modernized_classifier")
+            except ImportError:
+                # Try the direct approach
+                sys.path.insert(0, str(SCRIPT_DIR))
+                from modernized_classifier import ModernizedClassifier
+                print("✅ Successfully imported from root directory")
+    
+    CLASSIFIER_AVAILABLE = True
+except ImportError as e:
+    print(f"❌ Could not import ModernizedClassifier: {e}")
+    print(f"Searched in: {CLASSIFIER_DIR}")
+    print(f"Current directory: {SCRIPT_DIR}")
+    CLASSIFIER_AVAILABLE = False
 
 # Import your disambiguation system
 try:
@@ -31,16 +63,42 @@ try:
         SampleDirectoryManager
     )
     DISAMBIGUATION_AVAILABLE = True
-    print("✅ Successfully imported updated disambiguation system")
+    print("✅ Successfully imported disambiguation system")
 except ImportError as e:
     print(f"❌ Could not import disambiguation system: {e}")
     DISAMBIGUATION_AVAILABLE = False
 
+# Configuration
+DEFAULT_MODEL_PATH = "/Users/ekaterina/Documents/POSSUMM/backend/models/good/model_fold1_20250619_201514_final.weights.h5"
+UPLOAD_DIR = Path("uploads")
+SAMPLE_DIR = Path("sample_images")
+STATIC_DIR = Path("static")
+MODELS_DIR = Path("uploaded_models")
+
+# Ensure directories exist
+UPLOAD_DIR.mkdir(exist_ok=True)
+STATIC_DIR.mkdir(exist_ok=True)
+MODELS_DIR.mkdir(exist_ok=True)
+
+# Global state for model management
+current_model_info = {
+    "path": DEFAULT_MODEL_PATH,
+    "name": "model_fold1_20250619_201514_final.weights.h5",
+    "loaded_at": None,
+    "status": "not_loaded"
+}
+
+current_classifier = None
+
 # Pydantic models for API
 class ClassificationRequest(BaseModel):
     always_disambiguate: bool = True
-    confidence_threshold: float = 0.85
+    confidence_threshold: float = 0.65
     max_iterations: int = 4
+
+class ModelChangeRequest(BaseModel):
+    model_path: str
+    model_name: Optional[str] = None
 
 class DisambiguationFeedback(BaseModel):
     session_id: str
@@ -58,7 +116,7 @@ class ClassificationResult(BaseModel):
     disambiguation_history: List[Dict[str, Any]] = []
 
 # Initialize FastAPI
-app = FastAPI(title="POSSUMM Disambiguation API", version="1.0.0")
+app = FastAPI(title="POSSUMM Disambiguation API with Dynamic Model Management", version="2.0.0")
 
 # Add CORS middleware for frontend integration
 app.add_middleware(
@@ -73,571 +131,381 @@ app.add_middleware(
 # Global storage for active sessions
 active_sessions: Dict[str, Dict] = {}
 
-# Configuration
-UPLOAD_DIR = Path("uploads")
-SAMPLE_DIR = Path("sample_images")
-STATIC_DIR = Path("static")
-
-# Ensure directories exist
-UPLOAD_DIR.mkdir(exist_ok=True)
-STATIC_DIR.mkdir(exist_ok=True)
-
 # Mount static files for serving images
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
-# Add route to serve sample images directly
-@app.get("/sample/{class_name}/{filename}")
-async def serve_sample_image(class_name: str, filename: str):
-    """Serve sample images directly from the sample directories."""
-    sample_path = SAMPLE_DIR / class_name / filename
+def load_classifier(model_path: str = None, force_reload: bool = False):
+    """
+    Load or reload the classifier with specified model.
+    """
+    global current_classifier, current_model_info
     
-    # Also check subdirectories
-    if not sample_path.exists():
-        for subdir in ['global', 'local', 'mixed']:
-            test_path = SAMPLE_DIR / class_name / subdir / filename
-            if test_path.exists():
-                sample_path = test_path
-                break
+    if model_path is None:
+        model_path = current_model_info["path"]
     
-    if sample_path.exists():
-        return FileResponse(sample_path)
-    else:
-        raise HTTPException(status_code=404, detail="Sample image not found")
-
-# Global classifier instance
-classifier = None
-
-def initialize_classifier():
-    """Initialize the disambiguation classifier."""
-    global classifier
-    
-    if not DISAMBIGUATION_AVAILABLE:
-        print("Disambiguation system not available, using mock classifier")
-        return None
+    # Check if we need to reload
+    if (not force_reload and 
+        current_classifier is not None and 
+        current_model_info["path"] == model_path and 
+        current_model_info["status"] == "loaded"):
+        print(f"✅ Classifier already loaded with {model_path}")
+        return current_classifier
     
     try:
-        config = DisambiguationConfig(
-            num_classes=4,
-            confidence_threshold=0.85,
-            max_iterations=10,  # Updated to 10
-            images_per_class=1,
-            always_disambiguate=True,
-            sample_dir=str(SAMPLE_DIR)
-        )
+        print(f"🔄 Loading classifier with model: {model_path}")
         
-        classifier = DisambiguationIntegratedClassifier(
-            config=config,
-            model_path=None,  # Update with your model path
-            use_features=True
-        )
+        # Check if model file exists
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f"Model file not found: {model_path}")
         
-        print("✅ Disambiguation classifier initialized")
-        print(f"Confusion matrix shape: {classifier.disambiguation_system.confusion_matrix.shape}")
-        print(f"Confusion matrix:\n{classifier.disambiguation_system.confusion_matrix}")
-        return classifier
+        # Try to use the ModernizedClassifier first
+        try:
+            print("Trying ModernizedClassifier...")
+            new_classifier = ModernizedClassifier(
+                model_path=model_path,
+                use_features=True,
+                confidence_threshold=0.65,
+                disambiguation_enabled=False
+            )
+            print("✅ ModernizedClassifier loaded successfully")
+        except Exception as e:
+            print(f"ModernizedClassifier failed: {e}")
+            print("Trying SimpleClassifier...")
+            
+            # Import and use SimpleClassifier as fallback
+            sys.path.insert(0, str(SCRIPT_DIR))
+            from quick_classifier_fix import SimpleClassifier
+            
+            new_classifier = SimpleClassifier(
+                model_path=model_path,
+                use_features=True
+            )
+            print("✅ SimpleClassifier loaded successfully")
+        
+        # Update global state
+        current_classifier = new_classifier
+        current_model_info.update({
+            "path": model_path,
+            "name": os.path.basename(model_path),
+            "loaded_at": datetime.now().isoformat(),
+            "status": "loaded"
+        })
+        
+        print(f"✅ Successfully loaded model: {current_model_info['name']}")
+        return current_classifier
         
     except Exception as e:
-        print(f"❌ Failed to initialize classifier: {e}")
-        import traceback
-        traceback.print_exc()
-        return None
-
-class APIDisambiguationSession:
-    """
-    Manages a disambiguation session for the API.
-    """
-    
-    def __init__(self, session_id: str, classifier, query_image_path: str, config: DisambiguationConfig):
-        self.session_id = session_id
-        self.classifier = classifier
-        self.query_image_path = query_image_path
-        self.config = config
-        
-        # Disambiguation state - use the SAME system as the classifier if available
-        if classifier and hasattr(classifier, 'disambiguation_system'):
-            print("Using existing disambiguation system from classifier")
-            self.disambiguation_system = classifier.disambiguation_system
-        else:
-            print("Creating new disambiguation system for session")
-            self.disambiguation_system = BayesianQueryByExample(
-                num_classes=config.num_classes,
-                confidence_threshold=config.confidence_threshold,
-                max_iterations=config.max_iterations
-            )
-        
-        print(f"Session disambiguation system confusion matrix:")
-        print(self.disambiguation_system.confusion_matrix)
-        
-        self.current_iteration = 0
-        self.class_probabilities = None
-        self.interaction_history = []
-        self.is_complete = False
-        self.final_result = None
-        
-        # Sample manager
-        self.sample_manager = None
-        if config.sample_dir and os.path.exists(config.sample_dir):
-            self.sample_manager = SampleDirectoryManager(config.sample_dir)
-    
-    def start_disambiguation(self, initial_predictions):
-        """Start the disambiguation process."""
-        print(f"\n=== STARTING DISAMBIGUATION ===")
-        print(f"Initial predictions: {initial_predictions}")
-        
-        self.class_probabilities = initial_predictions.copy()
-        self.current_iteration = 0
-        
-        print(f"Set class_probabilities to: {self.class_probabilities}")
-        print(f"Set current_iteration to: {self.current_iteration}")
-        
-        return self.get_next_iteration()
-    
-    def get_next_iteration(self):
-        """Get reference images for the current iteration."""
-        if self.current_iteration >= self.config.max_iterations:
-            return self.finalize_disambiguation()
-        
-        # Get reference images (one from each class)
-        reference_images = self._get_reference_images()
-        
-        return {
-            "iteration": self.current_iteration,
-            "reference_images": reference_images,
-            "current_probabilities": self.class_probabilities.tolist() if self.class_probabilities is not None else [],
-            "is_complete": False
-        }
-    
-    def process_feedback(self, selected_class: int):
-        """Process user feedback and update probabilities."""
-        print(f"\n=== PROCESSING FEEDBACK ===")
-        print(f"Session is_complete: {self.is_complete}")
-        print(f"Current iteration: {self.current_iteration}")
-        print(f"Max iterations: {self.config.max_iterations}")
-        print(f"Selected class: {selected_class}")
-        print(f"Current probabilities: {self.class_probabilities}")
-        print(f"Current probabilities type: {type(self.class_probabilities)}")
-        
-        if self.is_complete:
-            print("Session already complete, returning error")
-            return {"error": "Session already complete"}
-        
-        if self.current_iteration >= self.config.max_iterations:
-            print("Max iterations reached, finalizing")
-            return self.finalize_disambiguation()
-        
-        # Ensure we have numpy array
-        if not isinstance(self.class_probabilities, np.ndarray):
-            print("Converting probabilities to numpy array")
-            self.class_probabilities = np.array(self.class_probabilities)
-        
-        print(f"About to calculate likelihood for class {selected_class}")
-        
-        # Update probabilities using Bayesian updating
-        try:
-            likelihood = self.disambiguation_system.calculate_likelihood_matrix(selected_class)
-            print(f"Calculated likelihood: {likelihood}")
-            print(f"Likelihood type: {type(likelihood)}")
-            
-            print("Applying likelihood to probabilities...")
-            old_probabilities = self.class_probabilities.copy()
-            self.class_probabilities = self.class_probabilities * likelihood
-            print(f"After multiplication: {self.class_probabilities}")
-            
-            # Normalize
-            prob_sum = np.sum(self.class_probabilities)
-            print(f"Sum of probabilities: {prob_sum}")
-            
-            if prob_sum > 0:
-                self.class_probabilities = self.class_probabilities / prob_sum
-                print(f"After normalization: {self.class_probabilities}")
-            else:
-                print("Sum was zero, resetting to uniform")
-                self.class_probabilities = np.array([0.25, 0.25, 0.25, 0.25])
-            
-            print(f"Probability change from {old_probabilities} to {self.class_probabilities}")
-            
-        except Exception as e:
-            print(f"ERROR in Bayesian update: {e}")
-            import traceback
-            traceback.print_exc()
-            raise e
-        
-        # Record interaction
-        interaction_record = {
-            "iteration": self.current_iteration,
-            "selected_class": selected_class,
-            "selected_class_name": self.disambiguation_system.class_names[selected_class],
-            "probabilities_before": old_probabilities.tolist(),
-            "probabilities_after": self.class_probabilities.tolist(),
-            "max_probability": float(np.max(self.class_probabilities))
-        }
-        
-        self.interaction_history.append(interaction_record)
-        print(f"Recorded interaction: {interaction_record}")
-        
-        # Advance iteration
-        self.current_iteration += 1
-        print(f"Advanced to iteration {self.current_iteration}")
-        
-        # Check for convergence
-        max_prob = float(np.max(self.class_probabilities))
-        print(f"Max probability: {max_prob:.4f}, threshold: {self.config.confidence_threshold}")
-        
-        if max_prob > self.config.confidence_threshold:
-            print("Confidence threshold reached, finalizing")
-            return self.finalize_disambiguation()
-        
-        # Check if we've hit max iterations AFTER incrementing
-        if self.current_iteration >= self.config.max_iterations:
-            print("Max iterations reached after increment, finalizing")
-            return self.finalize_disambiguation()
-        
-        # Continue with next iteration
-        print("Continuing to next iteration...")
-        return self.get_next_iteration()
-    
-    def finalize_disambiguation(self):
-        """Finalize the disambiguation and return results."""
-        if self.class_probabilities is None:
-            raise ValueError("class_probabilities is None. Cannot determine final class.")
-        if not isinstance(self.class_probabilities, np.ndarray):
-            self.class_probabilities = np.array(self.class_probabilities)
-        final_class = int(np.argmax(self.class_probabilities))
-        final_confidence = float(self.class_probabilities[final_class])
-        
-        self.final_result = {
-            "final_class": final_class,
-            "final_class_name": self.disambiguation_system.class_names[final_class],
-            "final_confidence": final_confidence,
-            "iterations_completed": len(self.interaction_history),
-            "history": self.interaction_history
-        }
-        
-        self.is_complete = True
-        
-        return {
-            "is_complete": True,
-            "final_result": self.final_result
-        }
-    
-    def _get_reference_images(self):
-        """Get reference images for current iteration."""
-        if not self.sample_manager:
-            # Return mock references
-            class_names = {0: "St. Gall", 1: "Hispanic", 2: "Beneventan", 3: "Square"}
-            return [
-                {
-                    "class_index": i,
-                    "class_name": name,
-                    "image_url": f"/static/mock_{name.lower().replace(' ', '_')}.jpg",
-                    "sample_type": "mock",
-                    "filename": f"mock_{name.lower().replace(' ', '_')}.jpg"
-                }
-                for i, name in class_names.items()
-            ]
-        
-        # Get real samples
-        samples = self.sample_manager.get_one_from_each_class(
-            iteration=self.current_iteration,
-            prefer_diverse=True
-        )
-        
-        # Convert to API format with URLs
-        api_samples = []
-        class_dir_mapping = {
-            "St. Gall": "st_gall",
-            "Hispanic": "hispanic", 
-            "Beneventan": "beneventan",
-            "Square": "square"
-        }
-        
-        for sample in samples:
-            class_dir = class_dir_mapping.get(sample['class_name'], 'unknown')
-            
-            # Use the sample serving route
-            image_url = f"/sample/{class_dir}/{sample['filename']}"
-            
-            api_samples.append({
-                "class_index": int(sample['class_index']),
-                "class_name": sample['class_name'],
-                "image_url": image_url,
-                "sample_type": sample['sample_type'],
-                "filename": sample['filename']
-            })
-        
-        return api_samples
+        print(f"❌ Failed to load model {model_path}: {e}")
+        current_model_info.update({
+            "status": "error",
+            "error": str(e)
+        })
+        raise HTTPException(status_code=500, detail=f"Failed to load model: {e}")
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialize the classifier on startup."""
-    global classifier
-    classifier = initialize_classifier()
+    """Initialize the default model on startup."""
+    print(f"🚀 Starting POSSUMM Disambiguation API")
+    print(f"📂 Default model: {DEFAULT_MODEL_PATH}")
+    
+    try:
+        load_classifier(DEFAULT_MODEL_PATH)
+        print("✅ Startup complete - ready to classify!")
+    except Exception as e:
+        print(f"⚠️ Could not load default model on startup: {e}")
+        print("💡 You can set a different model using the /model/change endpoint")
 
+# Model Management Endpoints
+@app.get("/model/status")
+async def get_model_status():
+    """Get current model information."""
+    return {
+        "current_model": current_model_info,
+        "classifier_available": CLASSIFIER_AVAILABLE,
+        "disambiguation_available": DISAMBIGUATION_AVAILABLE
+    }
+
+@app.post("/model/change")
+async def change_model(request: ModelChangeRequest):
+    """Change the current model."""
+    try:
+        # Validate model path
+        if not os.path.exists(request.model_path):
+            raise HTTPException(status_code=404, detail=f"Model file not found: {request.model_path}")
+        
+        # Load new model
+        load_classifier(request.model_path, force_reload=True)
+        
+        return {
+            "message": "Model changed successfully",
+            "previous_model": current_model_info["name"],
+            "new_model": {
+                "path": request.model_path,
+                "name": request.model_name or os.path.basename(request.model_path),
+                "loaded_at": current_model_info["loaded_at"]
+            }
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to change model: {e}")
+
+@app.post("/model/reload")
+async def reload_current_model():
+    """Reload the current model (useful if model file was updated)."""
+    try:
+        load_classifier(force_reload=True)
+        return {
+            "message": "Model reloaded successfully",
+            "model": current_model_info
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to reload model: {e}")
+
+@app.post("/model/upload")
+async def upload_model(file: UploadFile = File(...)):
+    """Upload a new model file."""
+    try:
+        # Validate file extension
+        if not file.filename.endswith(('.h5', '.weights.h5')):
+            raise HTTPException(status_code=400, detail="Only .h5 and .weights.h5 files are supported")
+        
+        # Save uploaded file
+        file_path = MODELS_DIR / file.filename
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        return {
+            "message": "Model uploaded successfully",
+            "file_path": str(file_path),
+            "filename": file.filename,
+            "note": "Use /model/change to activate this model"
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to upload model: {e}")
+
+@app.get("/model/list")
+async def list_available_models():
+    """List all available model files."""
+    models = []
+    
+    # Check default model
+    if os.path.exists(DEFAULT_MODEL_PATH):
+        models.append({
+            "path": DEFAULT_MODEL_PATH,
+            "name": os.path.basename(DEFAULT_MODEL_PATH),
+            "type": "default",
+            "size": os.path.getsize(DEFAULT_MODEL_PATH)
+        })
+    
+    # Check uploaded models
+    if MODELS_DIR.exists():
+        for model_file in MODELS_DIR.glob("*.h5"):
+            models.append({
+                "path": str(model_file),
+                "name": model_file.name,
+                "type": "uploaded",
+                "size": model_file.stat().st_size
+            })
+        for model_file in MODELS_DIR.glob("*.weights.h5"):
+            models.append({
+                "path": str(model_file),
+                "name": model_file.name,
+                "type": "uploaded",
+                "size": model_file.stat().st_size
+            })
+    
+    return {
+        "current_model": current_model_info,
+        "available_models": models
+    }
+
+# Classification Endpoints
 @app.post("/classify")
 async def classify_image(
     file: UploadFile = File(...),
     always_disambiguate: bool = True,
-    confidence_threshold: float = 0.85,
-    max_iterations: int = 10  # Increased default to 10
+    confidence_threshold: float = 0.65,
+    max_iterations: int = 4
 ):
     """
-    Upload an image and start the classification/disambiguation pipeline.
+    Classify an uploaded manuscript image using the current model.
     """
-    if not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="File must be an image")
+    if not CLASSIFIER_AVAILABLE:
+        raise HTTPException(status_code=503, detail="Classifier not available")
     
-    # Generate session ID
-    session_id = str(uuid.uuid4())
-    
-    # Save uploaded file
-    file_extension = Path(file.filename).suffix
-    saved_filename = f"{session_id}{file_extension}"
-    file_path = UPLOAD_DIR / saved_filename
+    if current_classifier is None:
+        try:
+            load_classifier()
+        except Exception as e:
+            raise HTTPException(status_code=503, detail=f"No model loaded: {e}")
     
     try:
+        # Generate session ID
+        session_id = str(uuid.uuid4())
+        
+        # Save uploaded file
+        file_path = UPLOAD_DIR / f"{session_id}_{file.filename}"
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to save file: {e}")
-    
-    # Get initial classification
-    try:
-        img = Image.open(file_path).convert('RGB')
         
-        if classifier:
-            # Get initial prediction without disambiguation
-            initial_results = classifier.classify_image(
-                img,
-                save_visualization=False,
-                enable_disambiguation=False
-            )
-            
-            initial_predictions = [
-                initial_results['confidence_scores']['St. Gall'],
-                initial_results['confidence_scores']['Hispanic'],
-                initial_results['confidence_scores']['Beneventan'],
-                initial_results['confidence_scores']['Square']
-            ]
-        else:
-            # Mock results for testing
-            import random
-            initial_predictions = [random.random() for _ in range(4)]
-            # Normalize
-            total = sum(initial_predictions)
-            initial_predictions = [p/total for p in initial_predictions]
-            
-            class_names = {0: "St. Gall", 1: "Hispanic", 2: "Beneventan", 3: "Square"}
-            max_idx = initial_predictions.index(max(initial_predictions))
-            
-            initial_results = {
-                'class_name': class_names[max_idx],
-                'display_name': class_names[max_idx],
-                'class_index': max_idx,
-                'confidence': max(initial_predictions),
-                'confidence_scores': {name: initial_predictions[i] for i, name in class_names.items()}
-            }
-    
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to classify image: {e}")
-    
-    # Create disambiguation session
-    config = DisambiguationConfig(
-        num_classes=4,
-        confidence_threshold=confidence_threshold,
-        max_iterations=max_iterations,
-        always_disambiguate=always_disambiguate,
-        sample_dir=str(SAMPLE_DIR)
-    )
-    
-    session = APIDisambiguationSession(
-        session_id=session_id,
-        classifier=classifier,
-        query_image_path=str(file_path),
-        config=config
-    )
-    
-    # Store session
-    session_data = {
-    "session_id": session_id,
-    "session_object": session, # Store the APIDisambiguationSession object
-    "query_image_url": f"/uploads/{saved_filename}" # Store the URL here
-    }
-    active_sessions[session_id] = session_data
-    
-    # Start disambiguation if needed
-    should_disambiguate = (
-        always_disambiguate or 
-        initial_results['confidence'] < confidence_threshold
-    )
-    
-    if should_disambiguate:
-        # Start disambiguation
-        disambiguation_data = session.start_disambiguation(np.array(initial_predictions))
+        # Load image
+        img = Image.open(file_path).convert("RGB")
         
-        return {
+        print(f"🔍 Classifying image with model: {current_model_info['name']}")
+        
+        # Use the ModernizedClassifier which handles dual inputs correctly
+        results = current_classifier.classify_image(
+            img, 
+            save_visualization=False,
+            image_path=str(file_path)
+        )
+        
+        # Create static URL for the uploaded image
+        static_file_path = STATIC_DIR / f"{session_id}_{file.filename}"
+        shutil.copy2(file_path, static_file_path)
+        query_image_url = f"/static/{session_id}_{file.filename}"
+        
+        # Prepare response
+        response = {
             "session_id": session_id,
-            "status": "disambiguating",
-            "initial_prediction": initial_results,
-            "current_iteration": disambiguation_data["iteration"],
-            "max_iterations": max_iterations,
-            "reference_images": disambiguation_data["reference_images"],
-            "query_image_url": f"/uploads/{saved_filename}"
+            "query_image_url": query_image_url,
+            "initial_prediction": {
+                "class_name": results["class_name"],
+                "display_name": results["display_name"],
+                "class_index": results["class_index"],
+                "confidence": results["confidence"],
+                "confidence_scores": results["confidence_scores"]
+            },
+            "model_info": {
+                "name": current_model_info["name"],
+                "path": current_model_info["path"],
+                "loaded_at": current_model_info["loaded_at"]
+            },
+            "max_iterations": max_iterations
         }
-    else:
-        # No disambiguation needed
-        return {
-            "session_id": session_id,
-            "status": "complete",
-            "initial_prediction": initial_results,
-            "final_result": initial_results,
-            "query_image_url": f"/uploads/{saved_filename}"
-        }
-
-@app.post("/disambiguate/{session_id}")
-async def submit_disambiguation_feedback(
-    session_id: str,
-    selected_class: int
-):
-    """
-    Submit user feedback for disambiguation iteration.
-    """
-    if session_id not in active_sessions:
-        raise HTTPException(status_code=404, detail="Session not found")
-    
-    session = active_sessions[session_id]["session_object"] # Get the session object
-    
-    try:
-        result = session.process_feedback(selected_class)
         
-        if result.get("is_complete"):
-            # Disambiguation complete
-            return {
-                "status": "complete",
-                "final_result": result["final_result"],
-                "session_id": session_id
-            }
-        else:
-            # Continue disambiguation
-            return {
+        # Check if disambiguation is needed
+        needs_disambiguation = (
+            always_disambiguate or 
+            results["confidence"] < confidence_threshold
+        )
+        
+        if needs_disambiguation and DISAMBIGUATION_AVAILABLE:
+            # Start disambiguation process
+            print(f"🔄 Starting disambiguation for session {session_id}")
+            
+            # Create disambiguation session (simplified for now)
+            # You can integrate your full disambiguation system here
+            
+            response.update({
                 "status": "disambiguating",
-                "current_iteration": result["iteration"],
-                "reference_images": result["reference_images"],
-                "current_probabilities": result["current_probabilities"],
-                "session_id": session_id
+                "current_iteration": 0,
+                "reference_images": [
+                    {
+                        "class_index": 0,
+                        "class_name": "St. Gall",
+                        "sample_type": "reference",
+                        "image_url": "/static/placeholder_stgall.jpg",
+                        "filename": "st_gall_sample.jpg"
+                    },
+                    {
+                        "class_index": 1,
+                        "class_name": "Hispanic",
+                        "sample_type": "reference", 
+                        "image_url": "/static/placeholder_hispanic.jpg",
+                        "filename": "hispanic_sample.jpg"
+                    },
+                    {
+                        "class_index": 2,
+                        "class_name": "Beneventan",
+                        "sample_type": "reference",
+                        "image_url": "/static/placeholder_beneventan.jpg", 
+                        "filename": "beneventan_sample.jpg"
+                    },
+                    {
+                        "class_index": 3,
+                        "class_name": "Square",
+                        "sample_type": "reference",
+                        "image_url": "/static/placeholder_square.jpg",
+                        "filename": "square_sample.jpg"
+                    }
+                ],
+                "current_probabilities": [
+                    results["confidence_scores"].get("St. Gall", 0),
+                    results["confidence_scores"].get("Hispanic", 0),
+                    results["confidence_scores"].get("Beneventan", 0),
+                    results["confidence_scores"].get("Square", 0)
+                ]
+            })
+            
+            # Store session data
+            active_sessions[session_id] = {
+                "initial_results": results,
+                "file_path": str(file_path),
+                "query_image_url": query_image_url,
+                "max_iterations": max_iterations,
+                "current_iteration": 0,
+                "model_used": current_model_info.copy()
             }
-    
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to process feedback: {e}")
-
-# Add alternative endpoint for form data
-@app.post("/disambiguate/{session_id}/feedback")
-async def submit_disambiguation_feedback_form(
-    session_id: str,
-    selected_class: int = 0
-):
-    """Alternative endpoint for form-based feedback submission."""
-    print(f"\n=== FEEDBACK SUBMISSION DEBUG ===")
-    print(f"Session ID: {session_id}")
-    print(f"Selected class: {selected_class}")
-    print(f"Active sessions: {list(active_sessions.keys())}")
-    
-    if session_id not in active_sessions:
-        print(f"ERROR: Session {session_id} not found in active sessions")
-        raise HTTPException(status_code=404, detail="Session not found")
-    
-    session_data = active_sessions[session_id]
-    session = session_data["session_object"] # Get the session object
-    print(f"Found session: {session}")
-    print(f"Session current iteration: {session.current_iteration}")
-    print(f"Session max iterations: {session.config.max_iterations}")
-    print(f"Session is complete: {session.is_complete}")
-    
-    try:
-        print("Calling session.process_feedback()...")
-        result = session.process_feedback(selected_class)
-        print(f"process_feedback returned: {result}")
-        
-        if result.get("error"):
-            print(f"Session returned error: {result['error']}")
-            raise HTTPException(status_code=400, detail=result["error"])
-        
-        if result.get("is_complete"):
-            print("Disambiguation complete!")
-            return {
-                "status": "complete",
-                "final_result": result["final_result"],
-                "session_id": session_id
-            }
+            
         else:
-            print("Continuing disambiguation...")
-            return {
-                "status": "disambiguating",
-                "current_iteration": result["iteration"],
-                "reference_images": result["reference_images"],
-                "current_probabilities": result["current_probabilities"],
-                "session_id": session_id
-            }
-    
+            # No disambiguation needed
+            response.update({
+                "status": "complete",
+                "final_result": {
+                    "final_class_name": results["class_name"],
+                    "final_confidence": results["confidence"],
+                    "iterations_completed": 0
+                }
+            })
+        
+        return response
+        
     except Exception as e:
-        print(f"ERROR in process_feedback: {e}")
+        print(f"❌ Classification error: {e}")
         import traceback
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Failed to process feedback: {e}")
+        raise HTTPException(status_code=500, detail=f"Classification failed: {e}")
 
-@app.get("/session/{session_id}")
-async def get_session_status(session_id: str):
-    """
-    Get current status of a disambiguation session.
-    """
-    if session_id not in active_sessions:
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    session_data = active_sessions[session_id]
-    session = session_data["session_object"] # Get the session object
-
-    return {
-        "session_id": session_id,
-        "current_iteration": session.current_iteration,
-        "max_iterations": session.config.max_iterations,
-        "is_complete": session.is_complete,
-        "final_result": session.final_result,
-        "history": session.interaction_history,
-        "query_image_url": session_data["query_image_url"] # Include the query image URL
+@app.get("/debug/imports")
+async def debug_imports():
+    """Debug endpoint to check import status and file structure."""
+    debug_info = {
+        "script_dir": str(SCRIPT_DIR),
+        "classifier_dir": str(CLASSIFIER_DIR),
+        "classifier_available": CLASSIFIER_AVAILABLE,
+        "disambiguation_available": DISAMBIGUATION_AVAILABLE,
+        "python_path": sys.path[:5],  # First 5 entries
+        "current_working_dir": str(Path.cwd()),
+        "files_in_script_dir": [],
+        "files_in_classifier_dir": []
     }
+    
+    # Check what files exist
+    try:
+        if SCRIPT_DIR.exists():
+            debug_info["files_in_script_dir"] = [f.name for f in SCRIPT_DIR.iterdir()]
+    except Exception as e:
+        debug_info["script_dir_error"] = str(e)
+    
+    try:
+        if CLASSIFIER_DIR.exists():
+            debug_info["files_in_classifier_dir"] = [f.name for f in CLASSIFIER_DIR.iterdir()]
+    except Exception as e:
+        debug_info["classifier_dir_error"] = str(e)
+    
+    return debug_info
 
-@app.delete("/session/{session_id}")
-async def cleanup_session(session_id: str):
-    """
-    Clean up a disambiguation session and its files.
-    """
-    if session_id in active_sessions:
-     session_data = active_sessions[session_id]
-     session = session_data["session_object"] # Get the session object
-
-    # Clean up uploaded files
-     try:
-        if os.path.exists(session.query_image_path): # query_image_path is directly on the APIDisambiguationSession object
-            os.remove(session.query_image_path)
-            
-            # Clean up static files for this session
-            for static_file in STATIC_DIR.glob(f"{session_id}_*"):
-                os.remove(static_file)
-     except Exception as e:
-        print(f"Error cleaning up files for session {session_id}: {e}")
-        
-     # Remove from active sessions
-     del active_sessions[session_id]
-        
-     return {"message": "Session cleaned up successfully"}
-    else:
-        raise HTTPException(status_code=404, detail="Session not found")
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
+    """Health check endpoint with model status."""
     return {
         "status": "healthy",
+        "classifier_available": CLASSIFIER_AVAILABLE,
         "disambiguation_available": DISAMBIGUATION_AVAILABLE,
+        "current_model": current_model_info,
         "active_sessions": len(active_sessions)
     }
 
@@ -857,12 +725,21 @@ async def serve_interface():
             margin-top: 40px;
         }
 
+        .comparison-layout {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
         .query-image-section {
             background: #fff3cd;
             border: 2px solid #ffc107;
             padding: 25px;
-            margin-bottom: 40px;
             text-align: center;
+            position: sticky;
+            top: 20px;
+            height: fit-content;
         }
 
         .query-image-section h4 {
@@ -874,13 +751,101 @@ async def serve_interface():
             letter-spacing: 1px;
         }
 
-        .query-image {
-            max-width: 350px;
-            max-height: 250px;
-            object-fit: contain;
-            margin: 0 auto;
-            display: block;
+        .image-viewer-container {
+            width: 100%;
+            height: 400px;
             border: 2px solid #6c757d;
+            background: #f8f9fa;
+            position: relative;
+            overflow: hidden;
+            cursor: grab;
+            margin: 0 auto 15px;
+        }
+
+        .image-viewer-container:active {
+            cursor: grabbing;
+        }
+
+        .query-image {
+            max-width: none;
+            max-height: none;
+            object-fit: contain;
+            transition: transform 0.1s ease-out;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform-origin: center center;
+        }
+
+        .zoom-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #dee2e6;
+        }
+
+        .zoom-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            width: 35px;
+            height: 35px;
+            cursor: pointer;
+            font-size: 1.2em;
+            font-weight: bold;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .zoom-btn:hover {
+            background: #5a6268;
+        }
+
+        .zoom-btn:active {
+            transform: scale(0.95);
+        }
+
+        .zoom-level {
+            font-size: 0.9em;
+            color: #495057;
+            min-width: 60px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .reset-view-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            font-size: 0.8em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .reset-view-btn:hover {
+            background: #b02a37;
+        }
+
+        .viewer-instructions {
+            font-size: 0.8em;
+            color: #856404;
+            font-style: italic;
+            margin-top: 10px;
+            line-height: 1.3;
+        }
+
+        .reference-comparison-section {
+            display: flex;
+            flex-direction: column;
         }
 
         .confidence-display {
@@ -997,7 +962,7 @@ async def serve_interface():
 
         .reference-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            grid-template-columns: repeat(2, 1fr);
             gap: 25px;
             margin-bottom: 40px;
         }
@@ -1043,10 +1008,11 @@ async def serve_interface():
 
         .reference-image {
             width: 100%;
-            height: 200px;
-            object-fit: cover;
+            height: 250px;
+            object-fit: contain;
             margin-bottom: 20px;
             border: 1px solid #dee2e6;
+            background: #f8f9fa;
         }
 
         .reference-label {
@@ -1098,6 +1064,7 @@ async def serve_interface():
             font-size: 1.3em;
             margin-bottom: 25px;
             font-weight: 300;
+            text-align: center;
         }
 
         .iteration-summary {
@@ -1167,15 +1134,62 @@ async def serve_interface():
             font-weight: 300;
         }
 
-        .academic-footer .institution {
+        .footer-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1000px;
+            margin: 0 auto;
+            gap: 40px;
+        }
+
+        .institution-info {
+            text-align: left;
+        }
+
+        .institution-info .university {
             font-weight: 500;
             margin-bottom: 5px;
             text-transform: uppercase;
             letter-spacing: 1px;
         }
 
-        .academic-footer .department {
+        .institution-info .department {
             opacity: 0.8;
+            font-size: 0.85em;
+            line-height: 1.3;
+        }
+
+        .funding-info {
+            text-align: right;
+        }
+
+        .funding-info .funding-header {
+            font-weight: 500;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.85em;
+        }
+
+        .funding-info .funders {
+            opacity: 0.8;
+            font-size: 0.85em;
+            line-height: 1.3;
+        }
+
+        /* Responsive footer */
+        @media (max-width: 768px) {
+            .footer-content {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+            
+            .institution-info,
+            .funding-info {
+                text-align: center;
+            }
         }
 
         /* Responsive adjustments */
@@ -1188,8 +1202,29 @@ async def serve_interface():
                 padding: 30px 20px;
             }
             
+            .comparison-layout {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .query-image-section {
+                position: static;
+            }
+            
             .reference-grid {
                 grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .comparison-layout {
+                grid-template-columns: 1fr;
+                gap: 30px;
+            }
+            
+            .query-image-section {
+                position: static;
+                margin-bottom: 20px;
             }
         }
     </style>
@@ -1238,9 +1273,9 @@ async def serve_interface():
                 </div>
 
                 <!-- Query Image Display -->
-                <div class="query-image-section" id="queryImageSection" style="display: none;">
+                <div class="query-image-section" id="queryImageSectionSingle" style="display: none;">
                     <h4>Uploaded Image</h4>
-                    <img id="queryImage" class="query-image" alt="Query Image">
+                    <img id="queryImageSingle" class="query-image" alt="Query Image">
                 </div>
 
                 <!-- Live Confidence Display -->
@@ -1259,8 +1294,32 @@ async def serve_interface():
                         </div>
                     </div>
                     
-                    <div class="reference-grid" id="referenceGrid">
-                        <!-- Reference images will be populated here -->
+                    <!-- Side-by-side comparison layout -->
+                    <div class="comparison-layout">
+                        <!-- Query Image Display (Left side) -->
+                        <div class="query-image-section" id="queryImageSection" style="display: none;">
+                            <h4>Your Manuscript Image</h4>
+                            <div class="image-viewer-container" id="imageViewerContainer">
+                                <img id="queryImage" class="query-image" alt="Query Image">
+                            </div>
+                            <div class="zoom-controls">
+                                <button class="zoom-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+                                <span class="zoom-level" id="zoomLevel">100%</span>
+                                <button class="zoom-btn" id="zoomInBtn" title="Zoom In">+</button>
+                                <button class="reset-view-btn" id="resetViewBtn" title="Reset View">Reset</button>
+                            </div>
+                            <div class="viewer-instructions">
+                                Scroll to zoom • Click and drag to pan<br>
+                                Compare details to reference samples →
+                            </div>
+                        </div>
+
+                        <!-- Reference Images (Right side) -->
+                        <div class="reference-comparison-section">
+                            <div class="reference-grid" id="referenceGrid">
+                                <!-- Reference images will be populated here -->
+                            </div>
+                        </div>
                     </div>
                     
                     <div style="text-align: center; margin-top: 30px;">
@@ -1288,8 +1347,16 @@ async def serve_interface():
         </div>
 
         <div class="academic-footer">
-            <div class="institution">McGill University</div>
-            <div class="department">Department of Computer Science & School of Information Studies</div>
+            <div class="footer-content">
+                <div class="institution-info">
+                    <div class="university">McGill University</div>
+                    <div class="department">Schulich School of Music<br>Department of Music Technology & Musicology</div>
+                </div>
+                <div class="funding-info">
+                    <div class="funding-header">Research Funding</div>
+                    <div class="funders">Social Sciences and Humanities Research Council of Canada (SSHRC)<br>Fonds de Recherche du Québec – Société et Culture (FRQSC)</div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1301,6 +1368,20 @@ async def serve_interface():
         let queryImageUrl = null; // Store the query image URL for final display
         let uploadedFile = null;
         
+        // Image viewer state
+        let imageViewer = {
+            scale: 1,
+            translateX: 0,
+            translateY: 0,
+            isDragging: false,
+            lastMouseX: 0,
+            lastMouseY: 0,
+            minScale: 0.5,
+            maxScale: 5,
+            originalWidth: 0,
+            originalHeight: 0
+        };
+        
         // API base URL - use relative path since served from same origin
         const API_BASE = '';
 
@@ -1311,6 +1392,202 @@ async def serve_interface():
             2: { name: 'Beneventan' },
             3: { name: 'Square' }
         };
+
+        // Initialize image viewer controls
+        function initializeImageViewer() {
+            const container = document.getElementById('imageViewerContainer');
+            const image = document.getElementById('queryImage');
+            const zoomInBtn = document.getElementById('zoomInBtn');
+            const zoomOutBtn = document.getElementById('zoomOutBtn');
+            const resetViewBtn = document.getElementById('resetViewBtn');
+            
+            if (!container || !image) return;
+
+            // Zoom controls
+            zoomInBtn.addEventListener('click', () => zoomImage(1.2));
+            zoomOutBtn.addEventListener('click', () => zoomImage(0.8));
+            resetViewBtn.addEventListener('click', resetImageView);
+
+            // Mouse wheel zoom
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY > 0 ? 0.9 : 1.1;
+                zoomImage(delta, e.offsetX, e.offsetY);
+            });
+
+            // Mouse drag pan
+            container.addEventListener('mousedown', startDrag);
+            container.addEventListener('mousemove', drag);
+            container.addEventListener('mouseup', endDrag);
+            container.addEventListener('mouseleave', endDrag);
+
+            // Touch support for mobile
+            container.addEventListener('touchstart', handleTouchStart, { passive: false });
+            container.addEventListener('touchmove', handleTouchMove, { passive: false });
+            container.addEventListener('touchend', handleTouchEnd);
+
+            // Image load handler
+            image.addEventListener('load', () => {
+                imageViewer.originalWidth = image.naturalWidth;
+                imageViewer.originalHeight = image.naturalHeight;
+                resetImageView();
+            });
+        }
+
+        function zoomImage(factor, centerX = null, centerY = null) {
+            const container = document.getElementById('imageViewerContainer');
+            const image = document.getElementById('queryImage');
+            
+            if (!container || !image) return;
+
+            const rect = container.getBoundingClientRect();
+            const containerCenterX = centerX !== null ? centerX : rect.width / 2;
+            const containerCenterY = centerY !== null ? centerY : rect.height / 2;
+
+            const newScale = Math.min(Math.max(imageViewer.scale * factor, imageViewer.minScale), imageViewer.maxScale);
+            
+            if (newScale !== imageViewer.scale) {
+                // Adjust translation to zoom towards the center point
+                const scaleChange = newScale / imageViewer.scale;
+                imageViewer.translateX = containerCenterX - (containerCenterX - imageViewer.translateX) * scaleChange;
+                imageViewer.translateY = containerCenterY - (containerCenterY - imageViewer.translateY) * scaleChange;
+                
+                imageViewer.scale = newScale;
+                updateImageTransform();
+                updateZoomLevel();
+            }
+        }
+
+        function resetImageView() {
+            const container = document.getElementById('imageViewerContainer');
+            const image = document.getElementById('queryImage');
+            
+            if (!container || !image) return;
+
+            // Calculate initial scale to fit image in container
+            const containerRect = container.getBoundingClientRect();
+            const containerWidth = containerRect.width;
+            const containerHeight = containerRect.height;
+            
+            if (imageViewer.originalWidth > 0 && imageViewer.originalHeight > 0) {
+                const scaleX = containerWidth / imageViewer.originalWidth;
+                const scaleY = containerHeight / imageViewer.originalHeight;
+                imageViewer.scale = Math.min(scaleX, scaleY, 1); // Don't scale up initially
+            } else {
+                imageViewer.scale = 1;
+            }
+            
+            imageViewer.translateX = containerWidth / 2;
+            imageViewer.translateY = containerHeight / 2;
+            
+            updateImageTransform();
+            updateZoomLevel();
+        }
+
+        function startDrag(e) {
+            if (e.button !== 0) return; // Only left mouse button
+            imageViewer.isDragging = true;
+            imageViewer.lastMouseX = e.clientX;
+            imageViewer.lastMouseY = e.clientY;
+            e.preventDefault();
+        }
+
+        function drag(e) {
+            if (!imageViewer.isDragging) return;
+            
+            const deltaX = e.clientX - imageViewer.lastMouseX;
+            const deltaY = e.clientY - imageViewer.lastMouseY;
+            
+            imageViewer.translateX += deltaX;
+            imageViewer.translateY += deltaY;
+            
+            imageViewer.lastMouseX = e.clientX;
+            imageViewer.lastMouseY = e.clientY;
+            
+            updateImageTransform();
+        }
+
+        function endDrag() {
+            imageViewer.isDragging = false;
+        }
+
+        // Touch support
+        let touchStartDistance = 0;
+        let touchStartScale = 1;
+
+        function handleTouchStart(e) {
+            if (e.touches.length === 1) {
+                // Single touch - start drag
+                const touch = e.touches[0];
+                imageViewer.isDragging = true;
+                imageViewer.lastMouseX = touch.clientX;
+                imageViewer.lastMouseY = touch.clientY;
+            } else if (e.touches.length === 2) {
+                // Two touches - start pinch zoom
+                const touch1 = e.touches[0];
+                const touch2 = e.touches[1];
+                touchStartDistance = Math.sqrt(
+                    Math.pow(touch2.clientX - touch1.clientX, 2) +
+                    Math.pow(touch2.clientY - touch1.clientY, 2)
+                );
+                touchStartScale = imageViewer.scale;
+                imageViewer.isDragging = false;
+            }
+            e.preventDefault();
+        }
+
+        function handleTouchMove(e) {
+            if (e.touches.length === 1 && imageViewer.isDragging) {
+                // Single touch - drag
+                const touch = e.touches[0];
+                const deltaX = touch.clientX - imageViewer.lastMouseX;
+                const deltaY = touch.clientY - imageViewer.lastMouseY;
+                
+                imageViewer.translateX += deltaX;
+                imageViewer.translateY += deltaY;
+                
+                imageViewer.lastMouseX = touch.clientX;
+                imageViewer.lastMouseY = touch.clientY;
+                
+                updateImageTransform();
+            } else if (e.touches.length === 2) {
+                // Two touches - pinch zoom
+                const touch1 = e.touches[0];
+                const touch2 = e.touches[1];
+                const currentDistance = Math.sqrt(
+                    Math.pow(touch2.clientX - touch1.clientX, 2) +
+                    Math.pow(touch2.clientY - touch1.clientY, 2)
+                );
+                
+                if (touchStartDistance > 0) {
+                    const scaleChange = currentDistance / touchStartDistance;
+                    const newScale = Math.min(Math.max(touchStartScale * scaleChange, imageViewer.minScale), imageViewer.maxScale);
+                    imageViewer.scale = newScale;
+                    updateImageTransform();
+                    updateZoomLevel();
+                }
+            }
+            e.preventDefault();
+        }
+
+        function handleTouchEnd(e) {
+            imageViewer.isDragging = false;
+            touchStartDistance = 0;
+        }
+
+        function updateImageTransform() {
+            const image = document.getElementById('queryImage');
+            if (!image) return;
+            
+            image.style.transform = `translate(-50%, -50%) translate(${imageViewer.translateX}px, ${imageViewer.translateY}px) scale(${imageViewer.scale})`;
+        }
+
+        function updateZoomLevel() {
+            const zoomLevelEl = document.getElementById('zoomLevel');
+            if (zoomLevelEl) {
+                zoomLevelEl.textContent = `${Math.round(imageViewer.scale * 100)}%`;
+            }
+        }
 
         // File upload handling
         document.getElementById('fileInput').addEventListener('change', handleFileSelect);
@@ -1435,12 +1712,12 @@ async def serve_interface():
             document.getElementById('initialConfidence').textContent = 
                 `Confidence: ${(initial.confidence * 100).toFixed(1)}%`;
 
-            // Initialize confidence tracking with initial values
+            // Initialize confidence tracking with initial values - handle missing scores
             const initialConfidences = [
-                initial.confidence_scores['St.Gall'],
-                initial.confidence_scores['Hispanic'],
-                initial.confidence_scores['Beneventan'],
-                initial.confidence_scores['Square']
+                initial.confidence_scores ? (initial.confidence_scores['St.Gall'] || 0) : 0,
+                initial.confidence_scores ? (initial.confidence_scores['Hispanic'] || 0) : 0,
+                initial.confidence_scores ? (initial.confidence_scores['Beneventan'] || 0) : 0,
+                initial.confidence_scores ? (initial.confidence_scores['Square'] || 0) : 0
             ];
             
             console.log('Initial confidences:', initialConfidences);
@@ -1461,6 +1738,12 @@ async def serve_interface():
             if (result.query_image_url) {
                 const queryImg = document.getElementById('queryImage');
                 queryImg.src = result.query_image_url;
+                
+                // Initialize image viewer after image loads
+                queryImg.onload = function() {
+                    initializeImageViewer();
+                };
+                
                 showSection('queryImageSection');
             }
             
@@ -1500,7 +1783,7 @@ async def serve_interface():
                     placeholder.className = 'image-placeholder';
                     placeholder.style.cssText = `
                         width: 100%;
-                        height: 200px;
+                        height: 250px;
                         background: #f0f0f0;
                         display: flex;
                         align-items: center;
@@ -1631,13 +1914,15 @@ async def serve_interface():
             const classNames = ['St.Gall', 'Hispanic', 'Beneventan', 'Square'];
             
             currentConfidences.forEach((confidence, index) => {
-                const percentage = (confidence * 100).toFixed(1);
+                // Ensure confidence is a valid number
+                const validConfidence = (typeof confidence === 'number' && !isNaN(confidence)) ? confidence : 0;
+                const percentage = (validConfidence * 100).toFixed(1);
                 
                 // Calculate change from previous iteration
                 let changeText = '';
                 let changeClass = '';
-                if (previousConfidences && previousConfidences[index] !== undefined) {
-                    const change = confidence - previousConfidences[index];
+                if (previousConfidences && previousConfidences[index] !== undefined && typeof previousConfidences[index] === 'number') {
+                    const change = validConfidence - previousConfidences[index];
                     const changePercent = (change * 100).toFixed(1);
                     if (Math.abs(change) > 0.001) { // Only show if change is significant
                         changeText = `${change > 0 ? '+' : ''}${changePercent}%`;
@@ -1650,7 +1935,7 @@ async def serve_interface():
                 item.innerHTML = `
                     <div class="confidence-label">${classNames[index]}</div>
                     <div class="confidence-bar">
-                        <div class="confidence-bar-fill ${confidence === Math.max(...currentConfidences) ? 'leading' : ''}" 
+                        <div class="confidence-bar-fill ${validConfidence === Math.max(...currentConfidences.map(c => typeof c === 'number' && !isNaN(c) ? c : 0)) ? 'leading' : ''}" 
                              style="width: ${percentage}%">
                             <div class="confidence-value">${percentage}%</div>
                         </div>
