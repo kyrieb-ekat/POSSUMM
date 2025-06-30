@@ -2,6 +2,7 @@
 # because they're gigantic
 *.keras
 *.h5
+*.h5 copy
 *.hdf5
 *.pkl
 *.joblib
@@ -21,6 +22,7 @@ backend/dataset/global_dataset/test_run
 backend/dataset/
 backend/src/logs/
 backend/src/models
+backend/models/*.h5
 backend/logs
 backend/postprocessing/clamm_dataset/
 backend/src/disambiguation/sample_images/
