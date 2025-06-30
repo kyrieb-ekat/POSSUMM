@@ -23,6 +23,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
 from sklearn.model_selection import train_test_split
+from enhanced_features import extract_features
 
 # Try to import albumentations for augmentation
 try:
@@ -538,6 +539,19 @@ class ManuscriptPreprocessor:
         if not self.extract_features:
             print("Feature extraction disabled, skipping...")
             return {}
+        if self.enhanced_features:
+            features = extract_features(
+                img, 
+                extractor_type='realistic',
+                dataset_type=self.dataset_type,
+                return_dict=True
+            )
+        else:
+            features = extract_features(
+                img,
+                extractor_type='legacy', 
+                return_dict=True
+            )
 
         print(f"Extracting features for {self.dataset_type} dataset...")
 
