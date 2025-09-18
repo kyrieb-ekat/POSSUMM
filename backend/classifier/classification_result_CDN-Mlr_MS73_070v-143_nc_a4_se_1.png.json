@@ -1,0 +1,16 @@
+{
+  "image_path": "/Volumes/Expansion/extracted_neumes/MS73/nc_a4_se/CDN-Mlr_MS73_070v-143_nc_a4_se_1.png",
+  "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold4_20250619_190038_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.6541382074356079,
+    "all_scores": [
+      0.1574070006608963,
+      0.137010857462883,
+      0.051443930715322495,
+      0.6541382074356079
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

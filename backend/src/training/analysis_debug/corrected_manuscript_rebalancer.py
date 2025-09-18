@@ -11,7 +11,7 @@ import pickle
 import numpy as np
 from collections import defaultdict, Counter
 from pathlib import Path
-import config
+import backend.src.training.possumm_config as possumm_config
 
 def correct_extract_manuscript_id(filename):
     """
@@ -95,11 +95,11 @@ class CorrectedManuscriptRebalancer:
         # Collect manuscript stats with corrected extraction
         total_files = 0
         for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             if not os.path.exists(subset_dir):
                 continue
                 
-            for class_name in config.CLASS_NAMES:
+            for class_name in possumm_config.CLASS_NAMES:
                 class_dir = os.path.join(subset_dir, class_name)
                 if not os.path.exists(class_dir):
                     continue
@@ -126,7 +126,7 @@ class CorrectedManuscriptRebalancer:
                     class_region_counts[class_name] += count
         
         print(f"\n📋 CORRECTED Per-Class Distribution:")
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             manuscripts = class_manuscript_counts[class_name]
             regions = class_region_counts[class_name]
             avg_regions = regions / manuscripts if manuscripts > 0 else 0
@@ -225,7 +225,7 @@ class CorrectedManuscriptRebalancer:
                     post_subsample_counts[class_name] += count
                     post_subsample_manuscripts[class_name] += 1
         
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             manuscripts = post_subsample_manuscripts[class_name]
             regions = post_subsample_counts[class_name]
             avg_regions = regions / manuscripts if manuscripts > 0 else 0
@@ -239,7 +239,7 @@ class CorrectedManuscriptRebalancer:
             print(f"   {class_name}: {manuscripts} manuscripts, {regions} regions (avg: {avg_regions:.1f})")
         
         # 3. Calculate class balance
-        region_counts = [post_subsample_counts[class_name] for class_name in config.CLASS_NAMES]
+        region_counts = [post_subsample_counts[class_name] for class_name in possumm_config.CLASS_NAMES]
         if region_counts and min(region_counts) > 0:
             max_regions = max(region_counts)
             min_regions = min(region_counts)
@@ -291,9 +291,9 @@ class CorrectedManuscriptRebalancer:
         
         if not dry_run:
             # Create backup
-            backup_dir = config.PROCESSED_DATA_ROOT + "_backup_before_corrected_rebalancing"
+            backup_dir = possumm_config.PROCESSED_DATA_ROOT + "_backup_before_corrected_rebalancing"
             if not os.path.exists(backup_dir):
-                shutil.copytree(config.PROCESSED_DATA_ROOT, backup_dir)
+                shutil.copytree(possumm_config.PROCESSED_DATA_ROOT, backup_dir)
                 print(f"📦 Backup created: {backup_dir}")
         
         random.seed(42)  # Reproducible sampling
@@ -313,9 +313,9 @@ class CorrectedManuscriptRebalancer:
             manuscript_files = defaultdict(list)
             
             for subset in ['train', 'validation', 'test']:
-                subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+                subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
                 
-                for class_name in config.CLASS_NAMES:
+                for class_name in possumm_config.CLASS_NAMES:
                     class_dir = os.path.join(subset_dir, class_name)
                     if not os.path.exists(class_dir):
                         continue
@@ -358,7 +358,7 @@ class CorrectedManuscriptRebalancer:
         print(f"\n🗄️ Updating Features Database")
         print("=" * 60)
         
-        features_path = config.FEATURES_DB_PATH
+        features_path = possumm_config.FEATURES_DB_PATH
         if not os.path.exists(features_path):
             print("No features database to update")
             return True
@@ -382,8 +382,8 @@ class CorrectedManuscriptRebalancer:
                 found = False
                 
                 for subset in ['train', 'validation', 'test']:
-                    for class_name in config.CLASS_NAMES:
-                        potential_path = os.path.join(config.PROCESSED_DATA_ROOT, subset, class_name, filename)
+                    for class_name in possumm_config.CLASS_NAMES:
+                        potential_path = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset, class_name, filename)
                         if os.path.exists(potential_path):
                             features_copy = features.copy()
                             features_copy['subset'] = subset

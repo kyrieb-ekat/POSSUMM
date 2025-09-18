@@ -1,0 +1,16 @@
+{
+  "image_path": "/Volumes/Expansion/extracted_neumes/Hispanic/hispanic_2/Leon Antiphoner Ms 8 (pp56-66)-0_region_11_hispanic.jpg",
+  "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold4_20250619_190038_final.weights.h5",
+  "results": {
+    "predicted_class": 2,
+    "predicted_name": "Beneventan",
+    "confidence": 0.481778085231781,
+    "all_scores": [
+      0.18847060203552246,
+      0.3289685845375061,
+      0.481778085231781,
+      0.0007828435627743602
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

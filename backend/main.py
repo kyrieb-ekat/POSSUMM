@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from src.training.iterative_disambiguation import BayesianQueryByExample
 
-from backend.src.training.config import (
+from backend.src.training.possumm_config import (
     CLASS_DESCRIPTIONS,
     CLASS_NAMES,
     CONFIDENCE_THRESHOLD,
@@ -69,7 +69,7 @@ def load_model():
 
     import tensorflow as tf
 
-    from backend.src.training.config import MODELS_DIR
+    from backend.src.training.possumm_config import MODELS_DIR
 
     print(f"🔍 Looking for models in: {MODELS_DIR}")
     print(f"📁 Contents of models dir: {os.listdir(MODELS_DIR)}")
@@ -118,7 +118,7 @@ def load_reference_examples():
     """Load reference examples for each class."""
     import os
 
-    from backend.src.training.config import DATA_DIR
+    from backend.src.training.possumm_config import DATA_DIR
 
     reference_examples = {}
     reference_dir = DATA_DIR  # No extra 'reference_examples' appended here

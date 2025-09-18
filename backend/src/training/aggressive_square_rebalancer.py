@@ -9,7 +9,7 @@ import shutil
 import random
 from collections import defaultdict, Counter
 from pathlib import Path
-import config
+import backend.src.training.possumm_config as possumm_config
 
 def analyze_current_distribution():
     """Analyze current class distribution."""
@@ -20,11 +20,11 @@ def analyze_current_distribution():
     class_files = defaultdict(list)
     
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue
@@ -38,13 +38,13 @@ def analyze_current_distribution():
     total_files = sum(class_counts.values())
     
     print("Current Distribution:")
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         count = class_counts[class_name]
         percentage = (count / total_files * 100) if total_files > 0 else 0
         print(f"   {class_name}: {count} files ({percentage:.1f}%)")
     
     # Calculate current imbalance
-    counts = [class_counts[name] for name in config.CLASS_NAMES]
+    counts = [class_counts[name] for name in possumm_config.CLASS_NAMES]
     if counts and min(counts) > 0:
         imbalance = max(counts) / min(counts)
         print(f"\nCurrent imbalance ratio: {imbalance:.1f}:1")
@@ -62,14 +62,14 @@ def calculate_target_distribution(class_counts, target_ratio=1.5):
     print("=" * 50)
     
     # Find the median count (excluding Square)
-    other_counts = [class_counts[name] for name in config.CLASS_NAMES if name != 'square']
+    other_counts = [class_counts[name] for name in possumm_config.CLASS_NAMES if name != 'square']
     median_count = sorted(other_counts)[len(other_counts)//2] if other_counts else 400
     
     # Target: Square should be at most target_ratio * median
     target_square = int(median_count * target_ratio)
     
     targets = {}
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         if class_name == 'square':
             targets[class_name] = min(target_square, class_counts[class_name])
         else:
@@ -77,7 +77,7 @@ def calculate_target_distribution(class_counts, target_ratio=1.5):
     
     print(f"Target Distribution (max ratio {target_ratio}:1):")
     total_target = sum(targets.values())
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         target = targets[class_name]
         current = class_counts[class_name]
         percentage = (target / total_target * 100) if total_target > 0 else 0
@@ -211,11 +211,11 @@ def perform_aggressive_rebalancing(target_ratio=1.5, backup=True):
     
     if backup:
         # Create backup
-        backup_dir = os.path.join(os.path.dirname(config.PROCESSED_DATA_ROOT), 
+        backup_dir = os.path.join(os.path.dirname(possumm_config.PROCESSED_DATA_ROOT), 
                                  f"backup_before_aggressive_{target_ratio}x")
         if not os.path.exists(backup_dir):
             print(f"📦 Creating backup: {backup_dir}")
-            shutil.copytree(config.PROCESSED_DATA_ROOT, backup_dir)
+            shutil.copytree(possumm_config.PROCESSED_DATA_ROOT, backup_dir)
             print(f"   ✅ Backup created")
         else:
             print(f"   📦 Backup already exists: {backup_dir}")
@@ -229,7 +229,7 @@ def perform_aggressive_rebalancing(target_ratio=1.5, backup=True):
     # Perform rebalancing
     total_removed = 0
     
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         current_count = class_counts[class_name]
         target_count = targets[class_name]
         

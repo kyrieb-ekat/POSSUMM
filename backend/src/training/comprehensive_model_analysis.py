@@ -5,6 +5,10 @@ Visualize misclassifications, confusion matrices, and dataset insights for model
 """
 
 import os
+import sys
+script_dir = os.path.dirname(os.path.abspath(__file__))
+if script_dir not in sys.path:
+    sys.path.insert(0, script_dir)
 import pickle
 import numpy as np
 import matplotlib.pyplot as plt
@@ -16,7 +20,7 @@ from sklearn.metrics import confusion_matrix, classification_report, precision_r
 from sklearn.model_selection import StratifiedKFold
 import cv2
 
-import config
+import possumm_config as possumm_config
 from dataset import create_dataset
 from working_dual_pathway import create_dual_pathway_model
 
@@ -29,11 +33,11 @@ class POSSUMMAnalyzer:
         
         # FIXED: Force configuration based on model type
         if force_dataset_type:
-            config.configure_for_dataset_type(force_dataset_type)
+            possumm_config.configure_for_dataset_type(force_dataset_type)
             print(f"🔧 Forced configuration to: {force_dataset_type}")
-            print(f"🔧 Feature dimension: {config.EXPECTED_FEATURE_DIM}")
+            print(f"🔧 Feature dimension: {possumm_config.EXPECTED_FEATURE_DIM}")
         
-        self.class_names = config.CLASS_NAMES
+        self.class_names = possumm_config.CLASS_NAMES
         
         # Create output directory
         os.makedirs(output_dir, exist_ok=True)
@@ -42,10 +46,10 @@ class POSSUMMAnalyzer:
         os.makedirs(os.path.join(output_dir, "dataset_analysis"), exist_ok=True)
         
         print(f"📊 POSSUMM Analyzer initialized")
-        print(f"   Dataset type: {config.DATASET_TYPE}")
+        print(f"   Dataset type: {possumm_config.DATASET_TYPE}")
         print(f"   Output directory: {output_dir}")
         print(f"   Classes: {self.class_names}")
-        print(f"   Feature dimension: {config.EXPECTED_FEATURE_DIM}")
+        print(f"   Feature dimension: {possumm_config.EXPECTED_FEATURE_DIM}")
     
     def load_model_weights(self, weights_path):
         """Load a trained model with weights."""
@@ -54,9 +58,9 @@ class POSSUMMAnalyzer:
         model = create_dual_pathway_model(
             architecture="resnet50",
             use_features=True,
-            num_features=config.EXPECTED_FEATURE_DIM,
-            num_classes=config.NUM_CLASSES,
-            input_shape=config.IMAGE_SIZE + (3,)
+            num_features=possumm_config.EXPECTED_FEATURE_DIM,
+            num_classes=possumm_config.NUM_CLASSES,
+            input_shape=possumm_config.IMAGE_SIZE + (3,)
         )
         
         model.compile(
@@ -74,8 +78,8 @@ class POSSUMMAnalyzer:
         
         # Load features database
         features_db = None
-        if os.path.exists(config.FEATURES_DB_PATH):
-            with open(config.FEATURES_DB_PATH, 'rb') as f:
+        if os.path.exists(possumm_config.FEATURES_DB_PATH):
+            with open(possumm_config.FEATURES_DB_PATH, 'rb') as f:
                 features_db = pickle.load(f)
             print(f"   ✅ Loaded features database: {len(features_db)} entries")
         
@@ -84,7 +88,7 @@ class POSSUMMAnalyzer:
         test_labels = []
         test_features = []
         
-        test_dir = os.path.join(config.PROCESSED_DATA_ROOT, "test")
+        test_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, "test")
         if os.path.exists(test_dir):
             for class_idx, class_name in enumerate(self.class_names):
                 class_dir = os.path.join(test_dir, class_name)
@@ -103,7 +107,7 @@ class POSSUMMAnalyzer:
                     if features_db and filename in features_db:
                         test_features.append(features_db[filename])
                     else:
-                        test_features.append(np.zeros(config.EXPECTED_FEATURE_DIM))
+                        test_features.append(np.zeros(possumm_config.EXPECTED_FEATURE_DIM))
         
         print(f"   📊 Test samples: {len(test_image_paths)}")
         
@@ -114,7 +118,7 @@ class POSSUMMAnalyzer:
             batch_size=32,
             is_training=False,
             use_features=True,
-            num_features=config.EXPECTED_FEATURE_DIM
+            num_features=possumm_config.EXPECTED_FEATURE_DIM
         )
         
         return test_dataset, test_image_paths, test_labels, test_features
@@ -381,7 +385,7 @@ class POSSUMMAnalyzer:
         subset_stats = {}
         
         for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             if not os.path.exists(subset_dir):
                 continue
             

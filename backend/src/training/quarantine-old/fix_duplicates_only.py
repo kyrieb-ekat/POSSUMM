@@ -11,11 +11,11 @@ import pickle
 import hashlib
 from collections import defaultdict, Counter
 from pathlib import Path
-import config
+import backend.src.training.possumm_config as possumm_config
 
 def backup_current_dataset():
     """Create backup of current dataset."""
-    backup_dir = config.PROCESSED_DATA_ROOT + "_backup_before_duplicate_fix"
+    backup_dir = possumm_config.PROCESSED_DATA_ROOT + "_backup_before_duplicate_fix"
     
     if os.path.exists(backup_dir):
         print(f"⚠️ Backup already exists: {backup_dir}")
@@ -25,7 +25,7 @@ def backup_current_dataset():
             return False
             
     print(f"📦 Creating backup: {backup_dir}")
-    shutil.copytree(config.PROCESSED_DATA_ROOT, backup_dir)
+    shutil.copytree(possumm_config.PROCESSED_DATA_ROOT, backup_dir)
     print(f"✅ Backup created successfully")
     return True
 
@@ -49,11 +49,11 @@ def find_duplicate_images():
     
     # Scan all files
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue
@@ -170,7 +170,7 @@ def update_features_database_after_removal():
     """Update features database to remove entries for deleted files."""
     print("🗄️ Updating features database...")
     
-    features_path = config.FEATURES_DB_PATH
+    features_path = possumm_config.FEATURES_DB_PATH
     
     if not os.path.exists(features_path):
         print("   No features database found, skipping update")
@@ -195,8 +195,8 @@ def update_features_database_after_removal():
             found = False
             
             for subset in ['train', 'validation', 'test']:
-                for class_name in config.CLASS_NAMES:
-                    potential_path = os.path.join(config.PROCESSED_DATA_ROOT, subset, class_name, filename)
+                for class_name in possumm_config.CLASS_NAMES:
+                    potential_path = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset, class_name, filename)
                     if os.path.exists(potential_path):
                         # Update the path and subset info
                         updated_features = features.copy()
@@ -239,10 +239,10 @@ def verify_fix():
     total_files = 0
     
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         subset_total = 0
         
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if os.path.exists(class_dir):
                 count = len([f for f in os.listdir(class_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))])
@@ -258,7 +258,7 @@ def main():
     """Main targeted duplicate removal pipeline."""
     print("🛠️ POSSUMM Targeted Duplicate Fix")
     print("=" * 50)
-    print(f"Dataset: {config.PROCESSED_DATA_ROOT}")
+    print(f"Dataset: {possumm_config.PROCESSED_DATA_ROOT}")
     print("\nThis fix will:")
     print("✅ Remove identical duplicate images")
     print("✅ Prioritize keeping training data")

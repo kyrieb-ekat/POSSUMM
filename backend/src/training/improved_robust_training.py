@@ -28,7 +28,7 @@ import tensorflow as tf
 from sklearn.model_selection import StratifiedKFold
 
 # Import your modules
-import config
+import backend.src.training.possumm_config as possumm_config
 from dataset import create_dataset
 from gpu_utils import configure_gpu_memory_growth, get_available_gpus, print_gpu_info
 from memory_monitor import MemoryMonitor, optimize_batch_size, get_available_memory
@@ -55,7 +55,7 @@ class ImprovedTrainingCallback(tf.keras.callbacks.Callback):
     def __init__(self, validation_data=None, class_names=None):
         super().__init__()
         self.validation_data = validation_data
-        self.class_names = class_names or config.CLASS_NAMES
+        self.class_names = class_names or possumm_config.CLASS_NAMES
         self.epoch_times = []
         self.suspicious_patterns = []
         self.val_accuracies = []
@@ -167,11 +167,11 @@ def validate_rebalanced_data():
     
     # Count files and manuscripts per class
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue
@@ -194,7 +194,7 @@ def validate_rebalanced_data():
     min_regions = min(class_counts.values()) if class_counts else 0
     max_regions = max(class_counts.values()) if class_counts else 0
     
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         regions = class_counts.get(class_name, 0)
         manuscripts = len(manuscript_counts.get(class_name, set()))
         percentage = (regions / total_regions * 100) if total_regions > 0 else 0
@@ -217,11 +217,11 @@ def validate_rebalanced_data():
     
     # Check augmented samples
     augmented_counts = {}
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         augmented_counts[class_name] = 0
         
         for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             class_dir = os.path.join(subset_dir, class_name)
             
             if os.path.exists(class_dir):
@@ -277,17 +277,17 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
     val_class_dist = Counter(fold_val_labels)
     
     print("   Training class distribution:")
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = train_class_dist.get(class_idx, 0)
         percentage = (count / len(fold_train_labels)) * 100 if fold_train_labels else 0
-        class_name = config.CLASS_NAMES[class_idx]
+        class_name = possumm_config.CLASS_NAMES[class_idx]
         print(f"      {class_name}: {count} ({percentage:.1f}%)")
     
     print("   Validation class distribution:")
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = val_class_dist.get(class_idx, 0)
         percentage = (count / len(fold_val_labels)) * 100 if fold_val_labels else 0
-        class_name = config.CLASS_NAMES[class_idx]
+        class_name = possumm_config.CLASS_NAMES[class_idx]
         print(f"      {class_name}: {count} ({percentage:.1f}%)")
     
     # Check fold balance
@@ -304,19 +304,19 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
     train_dataset, train_size = create_dataset(
         source_data=(fold_train_paths, fold_train_labels, fold_train_features),
         features_db=features_db,
-        batch_size=config.BATCH_SIZE,
+        batch_size=possumm_config.BATCH_SIZE,
         is_training=True,
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM
+        num_features=possumm_config.EXPECTED_FEATURE_DIM
     )
     
     val_dataset, val_size = create_dataset(
         source_data=(fold_val_paths, fold_val_labels, fold_val_features),
         features_db=features_db,
-        batch_size=config.BATCH_SIZE,
+        batch_size=possumm_config.BATCH_SIZE,
         is_training=False,
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM
+        num_features=possumm_config.EXPECTED_FEATURE_DIM
     )
     
     if train_size == 0 or val_size == 0:
@@ -324,8 +324,8 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
         return None
     
     # Calculate steps
-    train_steps = max(1, train_size // config.BATCH_SIZE)
-    val_steps = max(1, val_size // config.BATCH_SIZE)
+    train_steps = max(1, train_size // possumm_config.BATCH_SIZE)
+    val_steps = max(1, val_size // possumm_config.BATCH_SIZE)
     
     print(f"   Training steps per epoch: {train_steps}")
     print(f"   Validation steps per epoch: {val_steps}")
@@ -334,28 +334,28 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
     model = create_dual_pathway_model(
         architecture="resnet50",
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM,
-        num_classes=config.NUM_CLASSES,
-        input_shape=config.IMAGE_SIZE + (3,)
+        num_features=possumm_config.EXPECTED_FEATURE_DIM,
+        num_classes=possumm_config.NUM_CLASSES,
+        input_shape=possumm_config.IMAGE_SIZE + (3,)
     )
     
     # Calculate balanced class weights (less aggressive than before)
     max_count = max(train_class_dist.values()) if train_class_dist else 1
     class_weights = {}
     
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = train_class_dist.get(class_idx, 1)
         # Use moderate weighting - cap at 2x instead of extreme weights
         weight = min(2.0, np.sqrt(max_count / count))
         class_weights[class_idx] = weight
-        class_name = config.CLASS_NAMES[class_idx]
+        class_name = possumm_config.CLASS_NAMES[class_idx]
         print(f"      {class_name} weight: {weight:.3f} (count: {count})")
     
     # Compile model with improved optimizer settings
     import tensorflow as tf
 
     # Estimate steps per epoch if not already defined
-    steps_per_epoch = max(1, train_size // config.BATCH_SIZE) # adjust to your actual var
+    steps_per_epoch = max(1, train_size // possumm_config.BATCH_SIZE) # adjust to your actual var
 
     clr_schedule = tf.keras.optimizers.schedules.CosineDecayRestarts(
         initial_learning_rate=1e-3,            # max learning rate
@@ -388,11 +388,11 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
         lr_callback,  # Ensure lr_callback is included here
         ImprovedTrainingCallback(
             validation_data=val_dataset,
-            class_names=config.CLASS_NAMES
+            class_names=possumm_config.CLASS_NAMES
         ),
         
         tf.keras.callbacks.ModelCheckpoint(
-            filepath=os.path.join(config.MODELS_DIR, f"fold{fold_idx + 1}_{timestamp}_epoch{{epoch:02d}}.weights.h5"),
+            filepath=os.path.join(possumm_config.MODELS_DIR, f"fold{fold_idx + 1}_{timestamp}_epoch{{epoch:02d}}.weights.h5"),
             save_weights_only=True,
             save_best_only=True,
             monitor='val_accuracy',
@@ -402,7 +402,7 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
         
         tf.keras.callbacks.EarlyStopping(
             monitor='val_accuracy',
-            patience=config.EARLY_STOPPING_PATIENCE,
+            patience=possumm_config.EARLY_STOPPING_PATIENCE,
             restore_best_weights=True,
             verbose=1,
             min_delta=0.001
@@ -411,14 +411,14 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
         tf.keras.callbacks.ReduceLROnPlateau(
             monitor='val_loss',
             factor=0.5,
-            patience=config.REDUCE_LR_PATIENCE,
+            patience=possumm_config.REDUCE_LR_PATIENCE,
             min_lr=1e-7,
             verbose=1,
             cooldown=2
         ),
         
         tf.keras.callbacks.TensorBoard(
-            log_dir=os.path.join(config.LOGS_DIR, f"fold{fold_idx + 1}_{timestamp}"),
+            log_dir=os.path.join(possumm_config.LOGS_DIR, f"fold{fold_idx + 1}_{timestamp}"),
             histogram_freq=5,
             write_graph=True,
             write_images=False
@@ -431,14 +431,14 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
     # Train model
     print(f"\n🏋️ Starting training for fold {fold_idx + 1}...")
     print(f"   Class weights: {class_weights}")
-    print(f"   Epochs: {config.EPOCHS}")
-    print(f"   Learning rate: {config.LEARNING_RATE}")
+    print(f"   Epochs: {possumm_config.EPOCHS}")
+    print(f"   Learning rate: {possumm_config.LEARNING_RATE}")
     
     start_time = time.time()
     
     history = model.fit(
         train_dataset,
-        epochs=config.EPOCHS,
+        epochs=possumm_config.EPOCHS,
         steps_per_epoch=train_steps,
         validation_data=val_dataset,
         callbacks=[callbacks],  # Combine callbacks and lr_callback properly
@@ -480,7 +480,7 @@ def improved_train_fold(fold_idx, train_indices, val_indices, all_image_paths, a
         print(f"   ⚠️ Large train/val gap: {train_val_gap:.3f} - possible overfitting")
     
     # Save final model
-    final_model_path = os.path.join(config.MODELS_DIR, f"final_model_fold{fold_idx + 1}_{timestamp}.weights.h5")
+    final_model_path = os.path.join(possumm_config.MODELS_DIR, f"final_model_fold{fold_idx + 1}_{timestamp}.weights.h5")
     model.save_weights(final_model_path)
     print(f"   Model saved: {final_model_path}")
     
@@ -504,27 +504,27 @@ def improved_kfold_training(
         return None, None
     
     # Update config
-    config.EPOCHS = epochs
-    config.LEARNING_RATE = learning_rate
+    possumm_config.EPOCHS = epochs
+    possumm_config.LEARNING_RATE = learning_rate
     
     # Load features database
     features_db = None
-    if os.path.exists(config.FEATURES_DB_PATH):
-        with open(config.FEATURES_DB_PATH, 'rb') as f:
+    if os.path.exists(possumm_config.FEATURES_DB_PATH):
+        with open(possumm_config.FEATURES_DB_PATH, 'rb') as f:
             features_db = pickle.load(f)
         print(f"✅ Loaded features database: {len(features_db)} samples")
     else:
-        print(f"⚠️ No features database found at {config.FEATURES_DB_PATH}")
+        print(f"⚠️ No features database found at {possumm_config.FEATURES_DB_PATH}")
     
     # Load all training data
     print("📊 Loading training data...")
     
     try:
         all_image_paths, all_labels, all_features, total_samples = create_dataset(
-            source_data=config.TRAIN_DIR,
+            source_data=possumm_config.TRAIN_DIR,
             features_db=features_db,
             use_features=use_features,
-            num_features=config.EXPECTED_FEATURE_DIM,
+            num_features=possumm_config.EXPECTED_FEATURE_DIM,
             return_raw_data_metadata=True
         )
         
@@ -544,10 +544,10 @@ def improved_kfold_training(
     print(f"\n📊 Overall Training Data Distribution:")
     total_samples = len(all_labels)
     
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = class_distribution.get(class_idx, 0)
         percentage = (count / total_samples) * 100 if total_samples > 0 else 0
-        class_name = config.CLASS_NAMES[class_idx]
+        class_name = possumm_config.CLASS_NAMES[class_idx]
         print(f"   {class_name}: {count} ({percentage:.1f}%)")
     
     # Setup StratifiedKFold (better for rebalanced data)
@@ -569,8 +569,8 @@ def improved_kfold_training(
         print(f"   Fold {fold_idx + 1}: Train {len(train_indices)}, Val {len(val_indices)}")
         
         # Check if all classes are represented
-        missing_train_classes = [i for i in range(config.NUM_CLASSES) if train_dist.get(i, 0) == 0]
-        missing_val_classes = [i for i in range(config.NUM_CLASSES) if val_dist.get(i, 0) == 0]
+        missing_train_classes = [i for i in range(possumm_config.NUM_CLASSES) if train_dist.get(i, 0) == 0]
+        missing_val_classes = [i for i in range(possumm_config.NUM_CLASSES) if val_dist.get(i, 0) == 0]
         
         if missing_train_classes:
             print(f"      ⚠️ Missing training classes: {missing_train_classes}")
@@ -647,17 +647,17 @@ def improved_kfold_training(
             print(f"   ❌ Significant overfitting (avg train/val gap: {avg_train_val_gap:.3f})")
         
         # Save summary
-        summary_path = os.path.join(config.OUTPUT_DIR, f"improved_training_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
+        summary_path = os.path.join(possumm_config.OUTPUT_DIR, f"improved_training_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
         import json
         with open(summary_path, 'w') as f:
             json.dump({
                 'config': {
-                    'dataset_type': config.DATASET_TYPE,
+                    'dataset_type': possumm_config.DATASET_TYPE,
                     'architecture': architecture,
                     'epochs': epochs,
                     'learning_rate': learning_rate,
                     'n_folds': n_folds,
-                    'batch_size': config.BATCH_SIZE,
+                    'batch_size': possumm_config.BATCH_SIZE,
                     'cross_validation': 'StratifiedKFold',
                     'rebalanced_data': True
                 },
@@ -715,10 +715,10 @@ def main():
     
     # Override config if specified
     if args.dataset_type:
-        config.configure_for_dataset_type(args.dataset_type)
+        possumm_config.configure_for_dataset_type(args.dataset_type)
     
     if args.batch_size:
-        config.BATCH_SIZE = args.batch_size
+        possumm_config.BATCH_SIZE = args.batch_size
     
     if args.quick_test:
         args.epochs = 5
@@ -736,13 +736,13 @@ def main():
     
     print("🎯 POSSUMM Improved Training with Rebalanced Data")
     print("=" * 70)
-    print(f"Dataset: {config.DATASET_TYPE}")
+    print(f"Dataset: {possumm_config.DATASET_TYPE}")
     print(f"Architecture: {args.architecture}")
     print(f"Epochs: {args.epochs}")
     print(f"Folds: {args.n_folds}")
     print(f"Learning rate: {args.learning_rate}")
-    print(f"Batch size: {config.BATCH_SIZE}")
-    print(f"Expected features: {config.EXPECTED_FEATURE_DIM}")
+    print(f"Batch size: {possumm_config.BATCH_SIZE}")
+    print(f"Expected features: {possumm_config.EXPECTED_FEATURE_DIM}")
     print(f"Cross-validation: StratifiedKFold")
     
     # Run training

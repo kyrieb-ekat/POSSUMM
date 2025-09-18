@@ -40,12 +40,12 @@ def test_config_detection():
         if 'config' in sys.modules:
             importlib.reload(sys.modules['config'])
         else:
-            import config
+            import backend.src.training.possumm_config as possumm_config
         
-        detected_type = config.DATASET_TYPE
+        detected_type = possumm_config.DATASET_TYPE
         print(f"Detected: {detected_type}")
-        print(f"Data path: {config.PROCESSED_DATA_ROOT}")
-        print(f"Features: {len(config.FEATURE_NAMES)} features")
+        print(f"Data path: {possumm_config.PROCESSED_DATA_ROOT}")
+        print(f"Features: {len(possumm_config.FEATURE_NAMES)} features")
         test_results['default'] = detected_type
         
         print("\n2️⃣ Testing Command Line Detection")
@@ -53,15 +53,15 @@ def test_config_detection():
         
         # Test with 'global' in command line
         sys.argv = ['train_global_model.py', '--epochs', '50']
-        importlib.reload(config)
-        global_detected = config.DATASET_TYPE
+        importlib.reload(possumm_config)
+        global_detected = possumm_config.DATASET_TYPE
         print(f"With 'global' in argv: {global_detected}")
         test_results['argv_global'] = global_detected
         
         # Test with 'local' in command line  
         sys.argv = ['train_local_specialist.py', '--use_features']
-        importlib.reload(config)
-        local_detected = config.DATASET_TYPE
+        importlib.reload(possumm_config)
+        local_detected = possumm_config.DATASET_TYPE
         print(f"With 'local' in argv: {local_detected}")
         test_results['argv_local'] = local_detected
         
@@ -73,15 +73,15 @@ def test_config_detection():
         
         # Test global environment
         os.environ['POSSUMM_DATASET_TYPE'] = 'global'
-        importlib.reload(config)
-        env_global = config.DATASET_TYPE
+        importlib.reload(possumm_config)
+        env_global = possumm_config.DATASET_TYPE
         print(f"With POSSUMM_DATASET_TYPE=global: {env_global}")
         test_results['env_global'] = env_global
         
         # Test local environment
         os.environ['POSSUMM_DATASET_TYPE'] = 'local'
-        importlib.reload(config)
-        env_local = config.DATASET_TYPE
+        importlib.reload(possumm_config)
+        env_local = possumm_config.DATASET_TYPE
         print(f"With POSSUMM_DATASET_TYPE=local: {env_local}")
         test_results['env_local'] = env_local
         
@@ -97,8 +97,8 @@ def test_config_detection():
         global_test_dir.mkdir(exist_ok=True)
         os.chdir(global_test_dir)
         
-        importlib.reload(config)
-        dir_global = config.DATASET_TYPE
+        importlib.reload(possumm_config)
+        dir_global = possumm_config.DATASET_TYPE
         print(f"From directory with 'global': {dir_global}")
         test_results['dir_global'] = dir_global
         
@@ -107,8 +107,8 @@ def test_config_detection():
         local_test_dir.mkdir(exist_ok=True)
         os.chdir(local_test_dir)
         
-        importlib.reload(config)
-        dir_local = config.DATASET_TYPE
+        importlib.reload(possumm_config)
+        dir_local = possumm_config.DATASET_TYPE
         print(f"From directory with 'local': {dir_local}")
         test_results['dir_local'] = dir_local
         
@@ -122,20 +122,20 @@ def test_config_detection():
         if 'POSSUMM_DATASET_TYPE' in os.environ:
             del os.environ['POSSUMM_DATASET_TYPE']
         sys.argv = ['test_script.py']
-        importlib.reload(config)
+        importlib.reload(possumm_config)
         
-        original_type = config.DATASET_TYPE
+        original_type = possumm_config.DATASET_TYPE
         print(f"Original detection: {original_type}")
         
         # Test manual switch to global
-        config.switch_to_global()
-        manual_global = config.DATASET_TYPE
+        possumm_config.switch_to_global()
+        manual_global = possumm_config.DATASET_TYPE
         print(f"After switch_to_global(): {manual_global}")
         test_results['manual_global'] = manual_global
         
         # Test manual switch to local
-        config.switch_to_local()
-        manual_local = config.DATASET_TYPE
+        possumm_config.switch_to_local()
+        manual_local = possumm_config.DATASET_TYPE
         print(f"After switch_to_local(): {manual_local}")
         test_results['manual_local'] = manual_local
         
@@ -143,15 +143,15 @@ def test_config_detection():
         print("-" * 40)
         
         # Test global features
-        config.switch_to_global()
-        global_features = len(config.FEATURE_NAMES)
-        global_expected = getattr(config, 'EXPECTED_FEATURE_DIM', global_features)
+        possumm_config.switch_to_global()
+        global_features = len(possumm_config.FEATURE_NAMES)
+        global_expected = getattr(possumm_config, 'EXPECTED_FEATURE_DIM', global_features)
         print(f"Global features: {global_features} (expected: {global_expected})")
         
         # Test local features
-        config.switch_to_local()
-        local_features = len(config.FEATURE_NAMES)
-        local_expected = getattr(config, 'EXPECTED_FEATURE_DIM', local_features)
+        possumm_config.switch_to_local()
+        local_features = len(possumm_config.FEATURE_NAMES)
+        local_expected = getattr(possumm_config, 'EXPECTED_FEATURE_DIM', local_features)
         print(f"Local features: {local_features} (expected: {local_expected})")
         
         test_results['global_features'] = global_features
@@ -161,42 +161,42 @@ def test_config_detection():
         print("-" * 40)
         
         # Test global paths
-        config.switch_to_global()
-        print(f"Global data root: {config.PROCESSED_DATA_ROOT}")
-        print(f"Global train dir: {config.TRAIN_DIR}")
-        print(f"Global features DB: {config.FEATURES_DB_PATH}")
-        print(f"Global models dir: {config.MODELS_DIR}")
+        possumm_config.switch_to_global()
+        print(f"Global data root: {possumm_config.PROCESSED_DATA_ROOT}")
+        print(f"Global train dir: {possumm_config.TRAIN_DIR}")
+        print(f"Global features DB: {possumm_config.FEATURES_DB_PATH}")
+        print(f"Global models dir: {possumm_config.MODELS_DIR}")
         
         global_paths_exist = {
-            'data_root': os.path.exists(config.PROCESSED_DATA_ROOT),
-            'train_dir': os.path.exists(config.TRAIN_DIR),
-            'features_db': os.path.exists(config.FEATURES_DB_PATH),
+            'data_root': os.path.exists(possumm_config.PROCESSED_DATA_ROOT),
+            'train_dir': os.path.exists(possumm_config.TRAIN_DIR),
+            'features_db': os.path.exists(possumm_config.FEATURES_DB_PATH),
         }
         
         # Test local paths
-        config.switch_to_local()
-        print(f"\nLocal data root: {config.PROCESSED_DATA_ROOT}")
-        print(f"Local train dir: {config.TRAIN_DIR}")
-        print(f"Local features DB: {config.FEATURES_DB_PATH}")
-        print(f"Local models dir: {config.MODELS_DIR}")
+        possumm_config.switch_to_local()
+        print(f"\nLocal data root: {possumm_config.PROCESSED_DATA_ROOT}")
+        print(f"Local train dir: {possumm_config.TRAIN_DIR}")
+        print(f"Local features DB: {possumm_config.FEATURES_DB_PATH}")
+        print(f"Local models dir: {possumm_config.MODELS_DIR}")
         
         local_paths_exist = {
-            'data_root': os.path.exists(config.PROCESSED_DATA_ROOT),
-            'train_dir': os.path.exists(config.TRAIN_DIR),
-            'features_db': os.path.exists(config.FEATURES_DB_PATH),
+            'data_root': os.path.exists(possumm_config.PROCESSED_DATA_ROOT),
+            'train_dir': os.path.exists(possumm_config.TRAIN_DIR),
+            'features_db': os.path.exists(possumm_config.FEATURES_DB_PATH),
         }
         
         print("\n8️⃣ Testing Validation Function")
         print("-" * 40)
         
         # Test validation for both datasets
-        config.switch_to_global()
+        possumm_config.switch_to_global()
         print("Global dataset validation:")
-        global_valid = config.validate_config()
+        global_valid = possumm_config.validate_config()
         
-        config.switch_to_local()
+        possumm_config.switch_to_local()
         print("\nLocal dataset validation:")
-        local_valid = config.validate_config()
+        local_valid = possumm_config.validate_config()
         
         print("\n" + "=" * 60)
         print("🔍 DETECTION TEST RESULTS")
@@ -283,19 +283,19 @@ def quick_detection_test():
     
     try:
         # Import config fresh
-        import config
+        import backend.src.training.possumm_config as possumm_config
         
-        print(f"Detected dataset type: {config.DATASET_TYPE}")
-        print(f"Data root: {config.PROCESSED_DATA_ROOT}")
-        print(f"Features: {len(config.FEATURE_NAMES)}")
-        print(f"Models dir: {config.MODELS_DIR}")
+        print(f"Detected dataset type: {possumm_config.DATASET_TYPE}")
+        print(f"Data root: {possumm_config.PROCESSED_DATA_ROOT}")
+        print(f"Features: {len(possumm_config.FEATURE_NAMES)}")
+        print(f"Models dir: {possumm_config.MODELS_DIR}")
         
         # Check if paths exist
         paths_status = []
         for name, path in [
-            ("Data root", config.PROCESSED_DATA_ROOT),
-            ("Train dir", config.TRAIN_DIR),
-            ("Features DB", config.FEATURES_DB_PATH)
+            ("Data root", possumm_config.PROCESSED_DATA_ROOT),
+            ("Train dir", possumm_config.TRAIN_DIR),
+            ("Features DB", possumm_config.FEATURES_DB_PATH)
         ]:
             exists = os.path.exists(path)
             status = "✅" if exists else "❌"

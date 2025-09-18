@@ -1,0 +1,9 @@
+expected,predicted,count
+beneventan,Beneventan,11
+hispanic,Hispanic,2
+hispanic,Beneventan,8
+square,Hispanic,1
+square,Beneventan,7
+square,Square,2
+st_gall,St. Gall,3
+st_gall,Beneventan,7

@@ -57,9 +57,9 @@ def find_latest_models():
 
 def check_test_data():
     """Check if test data is available."""
-    import config
+    import backend.src.training.possumm_config as possumm_config
     
-    test_dir = os.path.join(config.PROCESSED_DATA_ROOT, "test")
+    test_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, "test")
     
     if not os.path.exists(test_dir):
         print("⚠️ No test directory found!")
@@ -67,7 +67,7 @@ def check_test_data():
         return False
     
     test_samples = 0
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         class_dir = os.path.join(test_dir, class_name)
         if os.path.exists(class_dir):
             files = [f for f in os.listdir(class_dir) 

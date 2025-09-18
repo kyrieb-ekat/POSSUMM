@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 # Import your modules
-import config
+import backend.src.training.possumm_config as possumm_config
 from sklearn.model_selection import StratifiedKFold, StratifiedGroupKFold
 
 class TrainingDebugger:
@@ -78,12 +78,12 @@ class TrainingDebugger:
         
         # Collect all file statistics
         for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             if not os.path.exists(subset_dir):
                 self.issues_found.append(f"Missing subset directory: {subset_dir}")
                 continue
                 
-            for class_name in config.CLASS_NAMES:
+            for class_name in possumm_config.CLASS_NAMES:
                 class_dir = os.path.join(subset_dir, class_name)
                 if not os.path.exists(class_dir):
                     self.issues_found.append(f"Missing class directory: {class_dir}")
@@ -115,7 +115,7 @@ class TrainingDebugger:
         # Class distribution
         print(f"\n📋 Class Distribution:")
         total_regions = sum(self.class_counts.values())
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             count = self.class_counts.get(class_name, 0)
             percentage = (count / total_regions * 100) if total_regions > 0 else 0
             print(f"   {class_name}: {count} regions ({percentage:.1f}%)")
@@ -128,7 +128,7 @@ class TrainingDebugger:
                 if count > 0:
                     class_manuscript_counts[class_name] += 1
         
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             count = class_manuscript_counts.get(class_name, 0)
             print(f"   {class_name}: {count} manuscripts")
     
@@ -198,11 +198,11 @@ class TrainingDebugger:
         original_counts = defaultdict(int)
         
         for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             if not os.path.exists(subset_dir):
                 continue
                 
-            for class_name in config.CLASS_NAMES:
+            for class_name in possumm_config.CLASS_NAMES:
                 class_dir = os.path.join(subset_dir, class_name)
                 if not os.path.exists(class_dir):
                     continue
@@ -216,7 +216,7 @@ class TrainingDebugger:
                     else:
                         original_counts[class_name] += 1
         
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             aug_count = augmented_counts.get(class_name, 0)
             orig_count = original_counts.get(class_name, 0)
             aug_ratio = aug_count / orig_count if orig_count > 0 else 0
@@ -235,11 +235,11 @@ class TrainingDebugger:
         all_labels = []
         
         for subset in ['train', 'validation']:  # Don't include test in k-fold
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             if not os.path.exists(subset_dir):
                 continue
                 
-            for class_idx, class_name in enumerate(config.CLASS_NAMES):
+            for class_idx, class_name in enumerate(possumm_config.CLASS_NAMES):
                 class_dir = os.path.join(subset_dir, class_name)
                 if not os.path.exists(class_dir):
                     continue

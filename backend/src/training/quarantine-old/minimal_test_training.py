@@ -8,7 +8,7 @@ import pickle
 import tensorflow as tf
 from sklearn.model_selection import StratifiedKFold
 from collections import Counter
-import config
+import backend.src.training.possumm_config as possumm_config
 from dataset import create_dataset
 from working_dual_pathway import create_dual_pathway_model
 
@@ -23,8 +23,8 @@ def minimal_training_test():
     all_features = []
     
     # Load features database
-    if os.path.exists(config.FEATURES_DB_PATH):
-        with open(config.FEATURES_DB_PATH, 'rb') as f:
+    if os.path.exists(possumm_config.FEATURES_DB_PATH):
+        with open(possumm_config.FEATURES_DB_PATH, 'rb') as f:
             features_db = pickle.load(f)
         print(f"✅ Loaded features database: {len(features_db)} entries")
     else:
@@ -33,11 +33,11 @@ def minimal_training_test():
     
     # Collect samples
     for subset in ['train', 'validation']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_idx, class_name in enumerate(config.CLASS_NAMES):
+        for class_idx, class_name in enumerate(possumm_config.CLASS_NAMES):
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue
@@ -53,7 +53,7 @@ def minimal_training_test():
                 if features_db and filename in features_db:
                     all_features.append(features_db[filename])
                 else:
-                    all_features.append([0.0] * config.EXPECTED_FEATURE_DIM)
+                    all_features.append([0.0] * possumm_config.EXPECTED_FEATURE_DIM)
     
     print(f"📊 Total samples: {len(all_image_paths)}")
     
@@ -77,24 +77,24 @@ def minimal_training_test():
     train_dataset, train_size = create_dataset(
         source_data=(fold_train_paths, fold_train_labels, fold_train_features),
         features_db=features_db,
-        batch_size=config.BATCH_SIZE,
+        batch_size=possumm_config.BATCH_SIZE,
         is_training=True,
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM
+        num_features=possumm_config.EXPECTED_FEATURE_DIM
     )
     
     val_dataset, val_size = create_dataset(
         source_data=(fold_val_paths, fold_val_labels, fold_val_features),
         features_db=features_db,
-        batch_size=config.BATCH_SIZE,
+        batch_size=possumm_config.BATCH_SIZE,
         is_training=False,
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM
+        num_features=possumm_config.EXPECTED_FEATURE_DIM
     )
     
     # Calculate explicit steps
-    train_steps = max(1, train_size // config.BATCH_SIZE)
-    val_steps = max(1, val_size // config.BATCH_SIZE)
+    train_steps = max(1, train_size // possumm_config.BATCH_SIZE)
+    val_steps = max(1, val_size // possumm_config.BATCH_SIZE)
     
     print(f"📊 Train steps per epoch: {train_steps}")
     print(f"📊 Val steps per epoch: {val_steps}")
@@ -103,16 +103,16 @@ def minimal_training_test():
     model = create_dual_pathway_model(
         architecture="resnet50",
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM,
-        num_classes=config.NUM_CLASSES,
-        input_shape=config.IMAGE_SIZE + (3,)
+        num_features=possumm_config.EXPECTED_FEATURE_DIM,
+        num_classes=possumm_config.NUM_CLASSES,
+        input_shape=possumm_config.IMAGE_SIZE + (3,)
     )
     
     # Simple class weights
     train_class_dist = Counter(fold_train_labels)
     max_count = max(train_class_dist.values())
     class_weights = {}
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = train_class_dist.get(class_idx, 1)
         class_weights[class_idx] = min(1.5, max_count / count)
     

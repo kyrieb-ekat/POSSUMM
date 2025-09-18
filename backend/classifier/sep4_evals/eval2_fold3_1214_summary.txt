@@ -1,0 +1,32 @@
+POSSUMM BATCH TEST SUMMARY - IMPROVED
+========================================
+
+Model: manifest_model_fold3_20250903_121400.weights.h5
+Architecture Used: image_only_manifest
+Features: 0
+Images Tested: 36
+Total Time: 0.1 minutes
+Average Time per Image: 0.10 seconds
+
+Success Rate: 36/36 (100.0%)
+
+Overall Accuracy: 0/36 (0.0%)
+
+CONFIDENCE STATISTICS:
+-------------------------
+Mean: 0.278
+Std:  0.001
+Min:  0.275
+Max:  0.280
+High confidence (>80%): 0/36 (0.0%)
+Medium confidence (50-80%): 0/36 (0.0%)
+Low confidence (<50%): 36/36 (100.0%)
+
+CLASS-WISE RESULTS:
+-------------------------
+unknown (36 samples):
+  Accuracy: 0/36 (0.0%)
+  Avg Confidence: 27.8%
+  Misclassifications:
+    As Beneventan: 36 (100.0%) [avg conf: 0.28]
+

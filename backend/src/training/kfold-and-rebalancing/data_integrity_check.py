@@ -8,7 +8,7 @@ import os
 import pickle
 import numpy as np
 from collections import Counter, defaultdict
-import config
+import backend.src.training.possumm_config as possumm_config
 
 def check_data_integrity():
     """Check for data issues that could cause artificial high accuracy."""
@@ -16,19 +16,19 @@ def check_data_integrity():
     print("=" * 50)
     
     # Load config and print current setup
-    print(f"Dataset type: {config.DATASET_TYPE}")
-    print(f"Data root: {config.PROCESSED_DATA_ROOT}")
-    print(f"Expected features: {config.EXPECTED_FEATURE_DIM}")
+    print(f"Dataset type: {possumm_config.DATASET_TYPE}")
+    print(f"Data root: {possumm_config.PROCESSED_DATA_ROOT}")
+    print(f"Expected features: {possumm_config.EXPECTED_FEATURE_DIM}")
     
     # 1. Check directory structure
     print("\n📁 Directory Structure Check:")
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if os.path.exists(subset_dir):
             print(f"✅ {subset}: {subset_dir}")
             
             # Count samples per class
-            for class_name in config.CLASS_NAMES:
+            for class_name in possumm_config.CLASS_NAMES:
                 class_dir = os.path.join(subset_dir, class_name)
                 if os.path.exists(class_dir):
                     count = len([f for f in os.listdir(class_dir) 
@@ -41,7 +41,7 @@ def check_data_integrity():
     
     # 2. Check features database
     print(f"\n🗄️ Features Database Check:")
-    features_db_path = config.FEATURES_DB_PATH
+    features_db_path = possumm_config.FEATURES_DB_PATH
     
     if os.path.exists(features_db_path):
         print(f"✅ Features DB found: {features_db_path}")
@@ -77,8 +77,8 @@ def check_data_integrity():
                     print(f"      {dim} features: {count} samples")
             elif len(unique_dims) == 1:
                 actual_dim = list(unique_dims)[0]
-                if actual_dim != config.EXPECTED_FEATURE_DIM:
-                    print(f"   ⚠️ Warning: Expected {config.EXPECTED_FEATURE_DIM}, found {actual_dim}")
+                if actual_dim != possumm_config.EXPECTED_FEATURE_DIM:
+                    print(f"   ⚠️ Warning: Expected {possumm_config.EXPECTED_FEATURE_DIM}, found {actual_dim}")
                 else:
                     print(f"   ✅ Feature dimension correct: {actual_dim}")
             
@@ -138,11 +138,11 @@ def check_for_duplicates():
     file_hashes = defaultdict(list)
     
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue
@@ -196,11 +196,11 @@ def check_dataset_overlap():
     manuscript_by_subset = {subset: set() for subset in ['train', 'validation', 'test']}
     
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue

@@ -21,7 +21,7 @@ import seaborn as sns
 
 # Add paths for existing modules
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from training import config
+from backend.src.training import possumm_config
 from training.dataset import create_dataset
 from enhanced_triplet_dual_pathway import (
     create_enhanced_triplet_model, 
@@ -119,23 +119,23 @@ class TripletDatasetCreator:
         # Define output signature
         if self.use_features:
             output_signature = (
-                (tf.TensorSpec(shape=config.IMAGE_SIZE + (3,), dtype=tf.float32),
-                 tf.TensorSpec(shape=(config.EXPECTED_FEATURE_DIM,), dtype=tf.float32),
+                (tf.TensorSpec(shape=possumm_config.IMAGE_SIZE + (3,), dtype=tf.float32),
+                 tf.TensorSpec(shape=(possumm_config.EXPECTED_FEATURE_DIM,), dtype=tf.float32),
                  tf.TensorSpec(shape=(), dtype=tf.int32)),
-                (tf.TensorSpec(shape=config.IMAGE_SIZE + (3,), dtype=tf.float32),
-                 tf.TensorSpec(shape=(config.EXPECTED_FEATURE_DIM,), dtype=tf.float32),
+                (tf.TensorSpec(shape=possumm_config.IMAGE_SIZE + (3,), dtype=tf.float32),
+                 tf.TensorSpec(shape=(possumm_config.EXPECTED_FEATURE_DIM,), dtype=tf.float32),
                  tf.TensorSpec(shape=(), dtype=tf.int32)),
-                (tf.TensorSpec(shape=config.IMAGE_SIZE + (3,), dtype=tf.float32),
-                 tf.TensorSpec(shape=(config.EXPECTED_FEATURE_DIM,), dtype=tf.float32),
+                (tf.TensorSpec(shape=possumm_config.IMAGE_SIZE + (3,), dtype=tf.float32),
+                 tf.TensorSpec(shape=(possumm_config.EXPECTED_FEATURE_DIM,), dtype=tf.float32),
                  tf.TensorSpec(shape=(), dtype=tf.int32))
             )
         else:
             output_signature = (
-                (tf.TensorSpec(shape=config.IMAGE_SIZE + (3,), dtype=tf.float32),
+                (tf.TensorSpec(shape=possumm_config.IMAGE_SIZE + (3,), dtype=tf.float32),
                  tf.TensorSpec(shape=(), dtype=tf.int32)),
-                (tf.TensorSpec(shape=config.IMAGE_SIZE + (3,), dtype=tf.float32),
+                (tf.TensorSpec(shape=possumm_config.IMAGE_SIZE + (3,), dtype=tf.float32),
                  tf.TensorSpec(shape=(), dtype=tf.int32)),
-                (tf.TensorSpec(shape=config.IMAGE_SIZE + (3,), dtype=tf.float32),
+                (tf.TensorSpec(shape=possumm_config.IMAGE_SIZE + (3,), dtype=tf.float32),
                  tf.TensorSpec(shape=(), dtype=tf.int32))
             )
         
@@ -182,7 +182,7 @@ class TripletDatasetCreator:
         """Load and preprocess image for training"""
         image = tf.io.read_file(image_path)
         image = tf.image.decode_image(image, channels=3, expand_animations=False)
-        image = tf.image.resize(image, config.IMAGE_SIZE[:2])
+        image = tf.image.resize(image, possumm_config.IMAGE_SIZE[:2])
         image = tf.cast(image, tf.float32) / 255.0
         
         # Data augmentation for training
@@ -202,7 +202,7 @@ class TripletEvaluator:
     
     def __init__(self, model, class_names: List[str] = None):
         self.model = model
-        self.class_names = class_names or config.CLASS_NAMES
+        self.class_names = class_names or possumm_config.CLASS_NAMES
     
     def compute_embeddings(self, dataset: tf.data.Dataset) -> Tuple[np.ndarray, np.ndarray]:
         """Compute embeddings for entire dataset"""
@@ -431,7 +431,7 @@ def train_triplet_model_complete(
                 try:
                     img = tf.io.read_file(path)
                     img = tf.image.decode_image(img, channels=3, expand_animations=False)
-                    img = tf.image.resize(img, config.IMAGE_SIZE[:2])
+                    img = tf.image.resize(img, possumm_config.IMAGE_SIZE[:2])
                     img = tf.cast(img, tf.float32) / 255.0
                     eval_images.append(img)
                 except:
@@ -547,11 +547,11 @@ def main():
     logger.info(f"  Samples per epoch: {args.samples_per_epoch}")
     
     # Configure for dataset type
-    config.configure_for_dataset_type(args.dataset_type)
-    logger.info(f"Configured for {args.dataset_type} dataset with {config.EXPECTED_FEATURE_DIM} features")
+    possumm_config.configure_for_dataset_type(args.dataset_type)
+    logger.info(f"Configured for {args.dataset_type} dataset with {possumm_config.EXPECTED_FEATURE_DIM} features")
     
     # Load features database
-    features_path = os.path.join(config.OUTPUT_DIR, "features_db.pkl")
+    features_path = os.path.join(possumm_config.OUTPUT_DIR, "features_db.pkl")
     features_db = None
     
     if os.path.exists(features_path):
@@ -563,9 +563,9 @@ def main():
         sample_features = next(iter(features_db.values()))
         if 'features_vector' in sample_features:
             actual_feature_dim = len(sample_features['features_vector'])
-            if actual_feature_dim != config.EXPECTED_FEATURE_DIM:
-                logger.warning(f"Feature dimension mismatch: expected {config.EXPECTED_FEATURE_DIM}, got {actual_feature_dim}")
-                config.EXPECTED_FEATURE_DIM = actual_feature_dim
+            if actual_feature_dim != possumm_config.EXPECTED_FEATURE_DIM:
+                logger.warning(f"Feature dimension mismatch: expected {possumm_config.EXPECTED_FEATURE_DIM}, got {actual_feature_dim}")
+                possumm_config.EXPECTED_FEATURE_DIM = actual_feature_dim
                 logger.info(f"Updated feature dimension to {actual_feature_dim}")
     else:
         logger.warning("❌ No features database found")
@@ -579,11 +579,11 @@ def main():
     try:
         # Get all training data metadata
         train_paths, train_labels, train_features, train_size = create_dataset(
-            source_data=config.TRAIN_DIR,
+            source_data=possumm_config.TRAIN_DIR,
             features_db=features_db,
             is_training=False,
             use_features=args.use_features,
-            num_features=config.EXPECTED_FEATURE_DIM,
+            num_features=possumm_config.EXPECTED_FEATURE_DIM,
             return_raw_data_metadata=True
         )
         
@@ -602,7 +602,7 @@ def main():
         unique_labels, counts = np.unique(train_labels, return_counts=True)
         logger.info("📈 Class distribution:")
         for label, count in zip(unique_labels, counts):
-            class_name = config.CLASS_NAMES[label] if label < len(config.CLASS_NAMES) else f"Class_{label}"
+            class_name = possumm_config.CLASS_NAMES[label] if label < len(possumm_config.CLASS_NAMES) else f"Class_{label}"
             logger.info(f"  {class_name}: {count} samples ({count/train_size*100:.1f}%)")
         
         # Split data for validation if requested
@@ -737,7 +737,7 @@ def extract_embeddings_from_paths(model: tf.keras.Model,
         for path in batch_paths:
             image = tf.io.read_file(path)
             image = tf.image.decode_image(image, channels=3)
-            image = tf.image.resize(image, config.IMAGE_SIZE[:2])
+            image = tf.image.resize(image, possumm_config.IMAGE_SIZE[:2])
             image = tf.cast(image, tf.float32) / 255.0
             batch_images.append(image)
         

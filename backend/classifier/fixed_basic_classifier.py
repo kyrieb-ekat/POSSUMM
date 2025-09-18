@@ -447,6 +447,11 @@ def classify_with_anti_overfitting_global_architecture(
 
         traceback.print_exc()
         return None
+
+
+def classify_with_original_architecture(
+    image_path, model_path=None, use_features=True
+):
     """
     Classify using the original architecture that matches your trained weights.
     """
@@ -580,6 +585,74 @@ def classify_with_anti_overfitting_global_architecture(
         return None
 
 
+def create_original_dual_pathway_model(
+    architecture="resnet50",
+    use_features=True,
+    num_features=6,
+    num_classes=4,
+    input_shape=(224, 224, 3),
+):
+    """Create the original dual pathway model architecture."""
+    from tensorflow.keras.applications import ResNet50
+    from tensorflow.keras.layers import (
+        BatchNormalization,
+        Concatenate,
+        Dense,
+        Dropout,
+        GlobalAveragePooling2D,
+        Input,
+    )
+    from tensorflow.keras.models import Model
+
+    # Image pathway
+    image_input = Input(shape=input_shape, name="image_input")
+
+    backbone = ResNet50(
+        include_top=False,
+        weights="imagenet",
+        input_tensor=image_input,
+        pooling=None,
+    )
+    backbone.trainable = False
+
+    image_features = GlobalAveragePooling2D(name="image_global_average_pooling")(
+        backbone.output
+    )
+
+    # Feature pathway
+    if use_features and num_features > 0:
+        feature_input = Input(shape=(num_features,), name="feature_input")
+
+        x_features = Dense(256, activation="relu", name="feature_dense_1")(feature_input)
+        x_features = BatchNormalization(name="feature_bn_1")(x_features)
+        x_features = Dropout(0.5, name="feature_dropout_1")(x_features)
+        x_features = Dense(128, activation="relu", name="feature_dense_2")(x_features)
+        x_features = BatchNormalization(name="feature_bn_2")(x_features)
+        x_features = Dropout(0.5, name="feature_dropout_2")(x_features)
+
+        combined_features = Concatenate(name="combined_features")(
+            [image_features, x_features]
+        )
+        inputs_list = [image_input, feature_input]
+    else:
+        combined_features = image_features
+        inputs_list = [image_input]
+
+    # Classification head
+    x = Dense(512, activation="relu", name="classification_dense_1")(combined_features)
+    x = BatchNormalization(name="classification_bn_1")(x)
+    x = Dropout(0.5, name="classification_dropout_1")(x)
+    x = Dense(256, activation="relu", name="classification_dense_2")(x)
+    x = BatchNormalization(name="classification_bn_2")(x)
+    x = Dropout(0.5, name="classification_dropout_2")(x)
+
+    predictions = Dense(num_classes, activation="softmax", name="predictions")(x)
+
+    model = Model(inputs=inputs_list, outputs=predictions, name="original_dual_pathway")
+    
+    return model
+
+
 def main():
     parser = argparse.ArgumentParser(description="Fixed POSSUMM Basic Classifier")
     parser.add_argument(
@@ -593,19 +666,32 @@ def main():
         action="store_true",
         help="Disable feature extraction (image-only mode)",
     )
+    parser.add_argument(
+        "--original-arch",
+        action="store_true",
+        help="Use original architecture instead of anti-overfitting global",
+    )
 
     args = parser.parse_args()
 
     use_features = not args.no_features
 
     print(f"🚀 FIXED POSSUMM CLASSIFIER")
-    print(f"Using ORIGINAL architecture to match your trained weights")
+    if args.original_arch:
+        print(f"Using ORIGINAL architecture to match your trained weights")
+    else:
+        print(f"Using ANTI-OVERFITTING GLOBAL architecture")
     print(f"=" * 60)
 
     # Run classification
-    results = classify_with_anti_overfitting_global_architecture(
-        args.image, args.model, use_features
-    )
+    if args.original_arch:
+        results = classify_with_original_architecture(
+            args.image, args.model, use_features
+        )
+    else:
+        results = classify_with_anti_overfitting_global_architecture(
+            args.image, args.model, use_features
+        )
 
     if results:
         print(f"\n🎉 Classification completed successfully!")

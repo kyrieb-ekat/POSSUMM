@@ -7,7 +7,7 @@ Analyze actual filenames to understand the real manuscript organization.
 import os
 import re
 from collections import defaultdict, Counter
-import config
+import backend.src.training.possumm_config as possumm_config
 
 class ManuscriptIDInvestigator:
     """Investigate actual filename patterns to understand manuscript organization."""
@@ -23,11 +23,11 @@ class ManuscriptIDInvestigator:
         print("=" * 50)
         
         for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             if not os.path.exists(subset_dir):
                 continue
                 
-            for class_name in config.CLASS_NAMES:
+            for class_name in possumm_config.CLASS_NAMES:
                 class_dir = os.path.join(subset_dir, class_name)
                 if not os.path.exists(class_dir):
                     continue

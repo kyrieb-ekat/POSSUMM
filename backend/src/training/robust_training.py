@@ -17,7 +17,7 @@ import tensorflow as tf
 from sklearn.model_selection import StratifiedKFold, KFold
 
 # Import your modules
-import config
+import backend.src.training.possumm_config as possumm_config
 from dataset import create_dataset
 from gpu_utils import configure_gpu_memory_growth, get_available_gpus, print_gpu_info
 from memory_monitor import MemoryMonitor, optimize_batch_size, get_available_memory
@@ -150,7 +150,7 @@ def validate_training_setup():
     print("🔍 Validating training setup...")
     
     # Check config
-    if not config.validate_config():
+    if not possumm_config.validate_config():
         print("❌ Configuration validation failed")
         return False
     
@@ -165,9 +165,9 @@ def validate_training_setup():
         test_model = create_dual_pathway_model(
             architecture="resnet50",
             use_features=True,
-            num_features=config.EXPECTED_FEATURE_DIM,
-            num_classes=config.NUM_CLASSES,
-            input_shape=config.IMAGE_SIZE + (3,)
+            num_features=possumm_config.EXPECTED_FEATURE_DIM,
+            num_classes=possumm_config.NUM_CLASSES,
+            input_shape=possumm_config.IMAGE_SIZE + (3,)
         )
         print(f"✅ Model creation successful: {test_model.count_params():,} parameters")
         del test_model  # Clean up
@@ -203,10 +203,10 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
     val_class_dist = Counter(fold_val_labels)
     
     print("   Training class distribution:")
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = train_class_dist.get(class_idx, 0)
         percentage = (count / len(fold_train_labels)) * 100 if fold_train_labels else 0
-        class_name = config.CLASS_NAMES[class_idx]
+        class_name = possumm_config.CLASS_NAMES[class_idx]
         print(f"      {class_name}: {count} ({percentage:.1f}%)")
     
     # Check for extreme class imbalance in this fold
@@ -223,19 +223,19 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
     train_dataset, train_size = create_dataset(
         source_data=(fold_train_paths, fold_train_labels, fold_train_features),
         features_db=features_db,
-        batch_size=config.BATCH_SIZE,
+        batch_size=possumm_config.BATCH_SIZE,
         is_training=True,
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM
+        num_features=possumm_config.EXPECTED_FEATURE_DIM
     )
     
     val_dataset, val_size = create_dataset(
         source_data=(fold_val_paths, fold_val_labels, fold_val_features),
         features_db=features_db,
-        batch_size=config.BATCH_SIZE,
+        batch_size=possumm_config.BATCH_SIZE,
         is_training=False,
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM
+        num_features=possumm_config.EXPECTED_FEATURE_DIM
     )
     
     if train_size == 0 or val_size == 0:
@@ -243,8 +243,8 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
         return None
     
     # Calculate steps
-    train_steps = max(1, train_size // config.BATCH_SIZE)
-    val_steps = max(1, val_size // config.BATCH_SIZE)
+    train_steps = max(1, train_size // possumm_config.BATCH_SIZE)
+    val_steps = max(1, val_size // possumm_config.BATCH_SIZE)
     
     print(f"   Training steps per epoch: {train_steps}")
     print(f"   Validation steps per epoch: {val_steps}")
@@ -253,26 +253,26 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
     model = create_dual_pathway_model(
         architecture="resnet50",
         use_features=True,
-        num_features=config.EXPECTED_FEATURE_DIM,
-        num_classes=config.NUM_CLASSES,
-        input_shape=config.IMAGE_SIZE + (3,)
+        num_features=possumm_config.EXPECTED_FEATURE_DIM,
+        num_classes=possumm_config.NUM_CLASSES,
+        input_shape=possumm_config.IMAGE_SIZE + (3,)
     )
     
     # Calculate class weights for imbalanced data
     max_count = max(train_class_dist.values()) if train_class_dist else 1
     class_weights = {}
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = train_class_dist.get(class_idx, 1)
         # Use square root to moderate extreme weighting
         weight = min(2.0, np.sqrt(max_count / count))  # Cap at 2x max
         class_weights[class_idx] = weight
-        class_name = config.CLASS_NAMES[class_idx]
+        class_name = possumm_config.CLASS_NAMES[class_idx]
         print(f"      {class_name} weight: {weight:.3f}")
     
     # Compile model
     model.compile(
         optimizer=tf.keras.optimizers.Adam(
-            learning_rate=config.LEARNING_RATE,
+            learning_rate=possumm_config.LEARNING_RATE,
             clipnorm=1.0  # Gradient clipping for stability
         ),
         loss='sparse_categorical_crossentropy',
@@ -286,7 +286,7 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
         RobustTrainingCallback(validation_data=val_dataset),
         
         tf.keras.callbacks.ModelCheckpoint(
-            filepath=os.path.join(config.MODELS_DIR, f"fold{fold_idx + 1}_{timestamp}_epoch{{epoch:02d}}.weights.h5"),
+            filepath=os.path.join(possumm_config.MODELS_DIR, f"fold{fold_idx + 1}_{timestamp}_epoch{{epoch:02d}}.weights.h5"),
             save_weights_only=True,
             save_best_only=True,
             monitor='val_accuracy',
@@ -296,7 +296,7 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
         
         tf.keras.callbacks.EarlyStopping(
             monitor='val_accuracy',
-            patience=config.EARLY_STOPPING_PATIENCE,
+            patience=possumm_config.EARLY_STOPPING_PATIENCE,
             restore_best_weights=True,
             verbose=1
         ),
@@ -304,13 +304,13 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
         tf.keras.callbacks.ReduceLROnPlateau(
             monitor='val_loss',
             factor=0.5,
-            patience=config.REDUCE_LR_PATIENCE,
+            patience=possumm_config.REDUCE_LR_PATIENCE,
             min_lr=1e-7,
             verbose=1
         ),
         
         tf.keras.callbacks.TensorBoard(
-            log_dir=os.path.join(config.LOGS_DIR, f"fold{fold_idx + 1}_{timestamp}"),
+            log_dir=os.path.join(possumm_config.LOGS_DIR, f"fold{fold_idx + 1}_{timestamp}"),
             histogram_freq=1,
             write_graph=True,
             write_images=False
@@ -327,7 +327,7 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
     
     history = model.fit(
         train_dataset,
-        epochs=config.EPOCHS,
+        epochs=possumm_config.EPOCHS,
         steps_per_epoch=train_steps,
         validation_data=val_dataset,
         validation_steps=val_steps,
@@ -363,7 +363,7 @@ def robust_train_fold(fold_idx, train_indices, val_indices, all_image_paths, all
     print(f"   Best validation accuracy: {final_metrics['best_val_accuracy']:.4f}")
     
     # Save final model
-    final_model_path = os.path.join(config.MODELS_DIR, f"final_model_fold{fold_idx + 1}_{timestamp}.weights.h5")
+    final_model_path = os.path.join(possumm_config.MODELS_DIR, f"final_model_fold{fold_idx + 1}_{timestamp}.weights.h5")
     model.save_weights(final_model_path)
     print(f"   Model saved: {final_model_path}")
     
@@ -390,22 +390,22 @@ def robust_kfold_training(
     
     # Load features database
     features_db = None
-    if os.path.exists(config.FEATURES_DB_PATH):
-        with open(config.FEATURES_DB_PATH, 'rb') as f:
+    if os.path.exists(possumm_config.FEATURES_DB_PATH):
+        with open(possumm_config.FEATURES_DB_PATH, 'rb') as f:
             features_db = pickle.load(f)
         print(f"✅ Loaded features database: {len(features_db)} samples")
     else:
-        print(f"⚠️ No features database found at {config.FEATURES_DB_PATH}")
+        print(f"⚠️ No features database found at {possumm_config.FEATURES_DB_PATH}")
     
     # Load all training data
     print("📊 Loading training data...")
     
     try:
         all_image_paths, all_labels, all_features, total_samples = create_dataset(
-            source_data=config.TRAIN_DIR,
+            source_data=possumm_config.TRAIN_DIR,
             features_db=features_db,
             use_features=use_features,
-            num_features=config.EXPECTED_FEATURE_DIM,
+            num_features=possumm_config.EXPECTED_FEATURE_DIM,
             return_raw_data_metadata=True
         )
         
@@ -425,17 +425,17 @@ def robust_kfold_training(
     print(f"\n📊 Overall Data Distribution:")
     total_samples = len(all_labels)
     
-    for class_idx in range(config.NUM_CLASSES):
+    for class_idx in range(possumm_config.NUM_CLASSES):
         count = class_distribution.get(class_idx, 0)
         percentage = (count / total_samples) * 100 if total_samples > 0 else 0
-        class_name = config.CLASS_NAMES[class_idx]
+        class_name = possumm_config.CLASS_NAMES[class_idx]
         print(f"   {class_name}: {count} ({percentage:.1f}%)")
     
     # Check for minimum samples per class
     min_samples = min(class_distribution.values()) if class_distribution else 0
-    if min_samples < config.MIN_SAMPLES_PER_CLASS:
+    if min_samples < possumm_config.MIN_SAMPLES_PER_CLASS:
         print(f"⚠️ Warning: Minimum class has only {min_samples} samples")
-        print(f"   Recommended minimum: {config.MIN_SAMPLES_PER_CLASS}")
+        print(f"   Recommended minimum: {possumm_config.MIN_SAMPLES_PER_CLASS}")
         print(f"   Consider collecting more data or reducing n_folds")
     
     # Setup K-fold cross validation
@@ -512,17 +512,17 @@ def robust_kfold_training(
                   f"Time: {result['training_time']/60:.1f}min")
         
         # Save summary
-        summary_path = os.path.join(config.OUTPUT_DIR, f"training_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
+        summary_path = os.path.join(possumm_config.OUTPUT_DIR, f"training_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
         import json
         with open(summary_path, 'w') as f:
             json.dump({
                 'config': {
-                    'dataset_type': config.DATASET_TYPE,
+                    'dataset_type': possumm_config.DATASET_TYPE,
                     'architecture': architecture,
                     'epochs': epochs,
                     'learning_rate': learning_rate,
                     'n_folds': n_folds,
-                    'batch_size': config.BATCH_SIZE
+                    'batch_size': possumm_config.BATCH_SIZE
                 },
                 'results': fold_results
             }, f, indent=2)
@@ -551,10 +551,10 @@ def main():
     
     # Override config if specified
     if args.dataset_type:
-        config.configure_for_dataset_type(args.dataset_type)
+        possumm_config.configure_for_dataset_type(args.dataset_type)
     
     if args.batch_size:
-        config.BATCH_SIZE = args.batch_size
+        possumm_config.BATCH_SIZE = args.batch_size
     
     if args.quick_test:
         args.epochs = 2
@@ -562,18 +562,18 @@ def main():
         print("🧪 Quick test mode: 2 epochs, 2 folds")
     
     # Update config
-    config.EPOCHS = args.epochs
-    config.LEARNING_RATE = args.learning_rate
+    possumm_config.EPOCHS = args.epochs
+    possumm_config.LEARNING_RATE = args.learning_rate
     
     print("🎯 POSSUMM Robust Training")
     print("=" * 60)
-    print(f"Dataset: {config.DATASET_TYPE}")
+    print(f"Dataset: {possumm_config.DATASET_TYPE}")
     print(f"Architecture: {args.architecture}")
     print(f"Epochs: {args.epochs}")
     print(f"Folds: {args.n_folds}")
     print(f"Learning rate: {args.learning_rate}")
-    print(f"Batch size: {config.BATCH_SIZE}")
-    print(f"Expected features: {config.EXPECTED_FEATURE_DIM}")
+    print(f"Batch size: {possumm_config.BATCH_SIZE}")
+    print(f"Expected features: {possumm_config.EXPECTED_FEATURE_DIM}")
     
     # Run training
     models, results = robust_kfold_training(

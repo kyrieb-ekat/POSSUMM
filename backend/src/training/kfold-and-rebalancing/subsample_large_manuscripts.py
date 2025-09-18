@@ -9,7 +9,7 @@ import shutil
 import random
 from collections import defaultdict, Counter
 from pathlib import Path
-import config
+import backend.src.training.possumm_config as possumm_config
 
 def analyze_manuscript_sizes():
     """Analyze current manuscript size distribution."""
@@ -31,11 +31,11 @@ def analyze_manuscript_sizes():
     
     # Collect manuscript stats
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue
@@ -115,9 +115,9 @@ def apply_subsampling(subsampling_plan, dry_run=True):
     print(f"\n🔧 Applying sub-sampling...")
     
     # Create backup
-    backup_dir = config.PROCESSED_DATA_ROOT + "_backup_before_subsampling"
+    backup_dir = possumm_config.PROCESSED_DATA_ROOT + "_backup_before_subsampling"
     if not os.path.exists(backup_dir):
-        shutil.copytree(config.PROCESSED_DATA_ROOT, backup_dir)
+        shutil.copytree(possumm_config.PROCESSED_DATA_ROOT, backup_dir)
         print(f"📦 Backup created: {backup_dir}")
     
     def extract_manuscript_id(filename):
@@ -147,9 +147,9 @@ def apply_subsampling(subsampling_plan, dry_run=True):
         manuscript_files = defaultdict(list)
         
         for subset in ['train', 'validation', 'test']:
-            subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+            subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
             
-            for class_name in config.CLASS_NAMES:
+            for class_name in possumm_config.CLASS_NAMES:
                 class_dir = os.path.join(subset_dir, class_name)
                 if not os.path.exists(class_dir):
                     continue
@@ -183,7 +183,7 @@ def apply_subsampling(subsampling_plan, dry_run=True):
 def update_features_database_after_subsampling():
     """Update features database to match sub-sampled files."""
     
-    features_path = config.FEATURES_DB_PATH
+    features_path = possumm_config.FEATURES_DB_PATH
     if not os.path.exists(features_path):
         print("No features database to update")
         return
@@ -209,8 +209,8 @@ def update_features_database_after_subsampling():
             found = False
             
             for subset in ['train', 'validation', 'test']:
-                for class_name in config.CLASS_NAMES:
-                    potential_path = os.path.join(config.PROCESSED_DATA_ROOT, subset, class_name, filename)
+                for class_name in possumm_config.CLASS_NAMES:
+                    potential_path = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset, class_name, filename)
                     if os.path.exists(potential_path):
                         features_copy = features.copy()
                         features_copy['subset'] = subset

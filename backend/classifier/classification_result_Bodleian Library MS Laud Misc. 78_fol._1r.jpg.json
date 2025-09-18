@@ -1,0 +1,16 @@
+{
+  "image_path": "/Volumes/Expansion/POSSUMM_Holdout/Beneventan/Bodleian Library MS Laud Misc. 78_fol._1r.jpg",
+  "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold4_20250619_190038_final.weights.h5",
+  "results": {
+    "predicted_class": 3,
+    "predicted_name": "Square",
+    "confidence": 0.7575616836547852,
+    "all_scores": [
+      0.07142531871795654,
+      0.09114000201225281,
+      0.07987292110919952,
+      0.7575616836547852
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

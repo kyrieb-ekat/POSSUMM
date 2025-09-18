@@ -1,0 +1,16 @@
+{
+  "image_path": "/Volumes/Expansion/extracted_neumes/beneventan_342/torculus/Bodleian-Library-MS-Canon-Liturg-342_00022_fol-9v_region_46_torculus.jpg",
+  "model_path": "/Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold4_20250619_190038_final.weights.h5",
+  "results": {
+    "predicted_class": 2,
+    "predicted_name": "Beneventan",
+    "confidence": 0.7153046727180481,
+    "all_scores": [
+      0.1483677625656128,
+      0.09903651475906372,
+      0.7153046727180481,
+      0.03729106858372688
+    ],
+    "architecture": "anti_overfitting_global"
+  }
+}

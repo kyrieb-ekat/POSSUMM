@@ -5,7 +5,7 @@ Corrected Debug manuscript distribution using proper manuscript ID extraction
 
 import os
 from collections import defaultdict, Counter
-import config
+import backend.src.training.possumm_config as possumm_config
 
 def correct_extract_manuscript_id(filename):
     """
@@ -65,11 +65,11 @@ def analyze_corrected_manuscript_distribution():
     
     # Collect manuscript stats using CORRECTED extraction
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue
@@ -92,7 +92,7 @@ def analyze_corrected_manuscript_distribution():
             if count > 0:
                 class_manuscript_counts[class_name] += 1
     
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         print(f"   {class_name}: {class_manuscript_counts[class_name]} manuscripts")
     
     # Find size distribution
@@ -147,7 +147,7 @@ def analyze_corrected_manuscript_distribution():
             class_region_counts[class_name] += count
     
     total_regions = sum(class_region_counts.values())
-    for class_name in config.CLASS_NAMES:
+    for class_name in possumm_config.CLASS_NAMES:
         regions = class_region_counts[class_name]
         manuscripts = class_manuscript_counts[class_name]
         percentage = (regions / total_regions * 100) if total_regions > 0 else 0
@@ -155,7 +155,7 @@ def analyze_corrected_manuscript_distribution():
         print(f"   {class_name}: {manuscripts} manuscripts, {regions} regions ({percentage:.1f}%, avg: {avg_regions:.1f})")
     
     # Calculate imbalance ratio
-    region_counts = [class_region_counts[class_name] for class_name in config.CLASS_NAMES]
+    region_counts = [class_region_counts[class_name] for class_name in possumm_config.CLASS_NAMES]
     if region_counts and min(region_counts) > 0:
         max_regions = max(region_counts)
         min_regions = min(region_counts)

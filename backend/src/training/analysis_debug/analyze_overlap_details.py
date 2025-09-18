@@ -5,7 +5,7 @@ Analyze the type of overlap we have - are these different crops or identical reg
 
 import os
 from collections import defaultdict
-import config
+import backend.src.training.possumm_config as possumm_config
 
 def extract_detailed_info(filename):
     """Extract detailed information from filename."""
@@ -56,11 +56,11 @@ def analyze_overlap_patterns():
     files_by_subset = defaultdict(list)
     
     for subset in ['train', 'validation', 'test']:
-        subset_dir = os.path.join(config.PROCESSED_DATA_ROOT, subset)
+        subset_dir = os.path.join(possumm_config.PROCESSED_DATA_ROOT, subset)
         if not os.path.exists(subset_dir):
             continue
             
-        for class_name in config.CLASS_NAMES:
+        for class_name in possumm_config.CLASS_NAMES:
             class_dir = os.path.join(subset_dir, class_name)
             if not os.path.exists(class_dir):
                 continue

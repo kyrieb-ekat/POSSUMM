@@ -1,779 +1,731 @@
 #!/usr/bin/env python3
 """
-Enhanced Feature Extraction for POSSUMM
+Enhanced Feature Extraction for POSSUMM (Revised)
 Expands from 6 to 20+ features for improved paleographic analysis.
 
-This module extracts comprehensive features for both global and local analysis:
-- Basic geometric features (existing 6)
-- Advanced visual features (texture, contrast, etc.)
-- Layout and spatial features
-- Historical manuscript-specific features
+Key improvements vs previous version:
+- Fixed symmetry bug (variable scoping) and simplified implementation.
+- Unified binarization via a single helper with explicit "ink=white" convention.
+- Feature vector length now always derived from get_feature_order(dataset_type).
+- Standardized findContours unpacking logic across the module.
+- Replaced hard threshold in ruling detection with percentile-based threshold; optional Hough refinement.
+- Scale-aware kernels normalized to a canonical width; documented assumptions.
+- Outlier clipping for stroke-width consistency; mild robustness tweaks for staffline regularity.
+- Optionalized scikit-image dependency; texture features gracefully degrade if unavailable.
+- Added a CLI to process directories and write CSV/Parquet.
+
+Assumptions:
+- Page images should be pre-resized to approximately 512×512 (see CANONICAL_WIDTH).
+- Grayscale derived from RGB; binarization uses OTSU; INK_IS_WHITE=True.
+
+Requirements:
+opencv-python>=4.8
+Pillow>=10.0
+scipy>=1.11
+# Optional, enables texture + nicer I/O:
+scikit-image>=0.22
+pandas>=2.0
+pyarrow>=15.0  # for Parquet
 """
 
+import argparse
 import logging
-from typing import Dict, List
+from pathlib import Path
+from typing import Dict, List, Union, Optional
 
 import cv2  # type: ignore
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-# Patch for OpenCV constant if missing (for some OpenCV builds)
-if not hasattr(cv2, 'THRESH_OTSU'):
-    cv2.THRESH_OTSU = 8
+# Optional dependencies
+try:
+    from skimage.feature import greycomatrix, greycoprops, local_binary_pattern  # type: ignore
+    SKIMAGE_AVAILABLE = True
+except Exception:
+    SKIMAGE_AVAILABLE = False
 
-# Ensure cv2 is the correct OpenCV module and not shadowed by a local file
-assert hasattr(cv2, 'threshold'), (
-    "cv2.threshold not found. Make sure OpenCV is installed and there is no local file named 'cv2.py'."
-)
+# I/O optional deps
+try:
+    import pandas as pd  # type: ignore
+    PANDAS_AVAILABLE = True
+except Exception:
+    PANDAS_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
 
+# OpenCV build sanity
+if not hasattr(cv2, 'THRESH_OTSU'):
+    cv2.THRESH_OTSU = 8
+assert hasattr(cv2, 'threshold'), (
+    "cv2.threshold not found. Ensure OpenCV is installed and no local 'cv2.py' shadows it."
+)
+
+# Conventions / scale
+INK_IS_WHITE = True
+CANONICAL_WIDTH = 512  # page-level features assume pages ~512px wide
+EPS = 1e-6
 
 # Configuration for different dataset types
 FEATURE_CONFIGS = {
-    'global': {
-        'num_features': 20,
-        'focus': 'document_level',
-        'include_layout': True,
-        'include_texture': True,
-        'include_contours': False  # Less relevant for document-level
-    },
-    'local': {
-        'num_features': 16,
-        'focus': 'neume_level', 
-        'include_layout': False,  # Not relevant for cropped neumes
-        'include_texture': True,
-        'include_contours': True   # Very relevant for neume shapes
-    },
-    'combined': {
-        'num_features': 24,
-        'focus': 'comprehensive',
-        'include_layout': True,
-        'include_texture': True,
-        'include_contours': True
-    }
+    'global':   dict(num_features=20, focus='document_level', include_layout=True,  include_texture=True, include_contours=False),
+    'local':    dict(num_features=16, focus='neume_level',    include_layout=False, include_texture=True, include_contours=True),
+    'combined': dict(num_features=24, focus='comprehensive',  include_layout=True,  include_texture=True, include_contours=True),
 }
 
+def _scale_kernel(length_px: int, width: int) -> int:
+    """Scale a kernel length defined at CANONICAL_WIDTH to the current image width."""
+    return max(1, int(round(length_px * (width / CANONICAL_WIDTH))))
 
-from typing import Union
+def _binarize(gray: np.ndarray, invert: bool = INK_IS_WHITE) -> np.ndarray:
+    """Unified OTSU binarization helper."""
+    flag = cv2.THRESH_BINARY_INV if invert else cv2.THRESH_BINARY
+    _, binary = cv2.threshold(gray, 0, 255, flag + cv2.THRESH_OTSU)
+    return binary
+
+def _contours_only(ret):
+    """Handle OpenCV's 2/3 return variants for findContours."""
+    if len(ret) == 2:
+        return ret[0]
+    elif len(ret) == 3:
+        return ret[1]
+    return ret
 
 def extract_enhanced_paleographic_features(
-    img: Image.Image, 
+    img: Image.Image,
     dataset_type: str = 'global',
     return_dict: bool = False
 ) -> Union[List[float], Dict[str, float]]:
     """
     Extract enhanced paleographic features based on dataset type.
-    
+
     Args:
         img: PIL Image in RGB format
         dataset_type: 'global', 'local', or 'combined'
-        return_dict: If True, returns named dictionary instead of list
-        
-    Returns:
-        List of feature values or dictionary with feature names
+        return_dict: If True, returns named dict instead of ordered list
     """
-    
-    config = FEATURE_CONFIGS.get(dataset_type, FEATURE_CONFIGS['global'])
-    
+    order = get_feature_order(dataset_type)
+
     try:
-        # Convert PIL to OpenCV format
         cv_img = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)  # type: ignore[attr-defined]
-        gray = cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY)  # type: ignore[attr-defined]
-        height, width = gray.shape
-        
-        features = {}
-        
-        # === CORE FEATURES (6) - Backward compatible ===
-        core_features = extract_core_features(gray)
+        gray = cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY)          # type: ignore[attr-defined]
+        h, w = gray.shape
+
+        features: Dict[str, float] = {}
+
+        # CORE (6) - Backward compatible
+        core = extract_core_features(gray)
         features.update({
-            'staffline_confidence': core_features[0],
-            'text_ratio': core_features[1], 
-            'top_margin': core_features[2],
-            'bottom_margin': core_features[3],
-            'left_margin': core_features[4],
-            'right_margin': core_features[5]
+            'staffline_confidence': core[0],
+            'text_ratio': core[1],
+            'top_margin': core[2],
+            'bottom_margin': core[3],
+            'left_margin': core[4],
+            'right_margin': core[5],
         })
-        
-        # === ADVANCED VISUAL FEATURES ===
-        if config['include_texture']:
-            texture_features = extract_texture_features(gray)
-            features.update({
-                'contrast': texture_features['contrast'],
-                'homogeneity': texture_features['homogeneity'],
-                'energy': texture_features['energy'],
-                'local_binary_pattern': texture_features['lbp_uniformity']
-            })
-        
-        # === LAYOUT AND SPATIAL FEATURES ===
-        if config['include_layout']:
-            layout_features = extract_layout_features(gray)
-            features.update({
-                'content_density': layout_features['content_density'],
-                'vertical_symmetry': layout_features['vertical_symmetry'],
-                'horizontal_symmetry': layout_features['horizontal_symmetry'],
-                'line_spacing_regularity': layout_features['line_spacing'],
-                'margin_balance': layout_features['margin_balance']
-            })
-        
-        # === CONTOUR AND SHAPE FEATURES ===
-        if config['include_contours']:
-            contour_features = extract_contour_features(gray)
-            features.update({
-                'shape_complexity': contour_features['complexity'],
-                'roundness_score': contour_features['roundness'],
-                'elongation_ratio': contour_features['elongation'],
-                'contour_density': contour_features['density']
-            })
-        
-        # === MANUSCRIPT-SPECIFIC FEATURES ===
-        script_features = extract_script_features(gray)
-        features.update({
-            'ink_density_variation': script_features['ink_variation'],
-            'stroke_width_consistency': script_features['stroke_consistency'],
-            'angular_content': script_features['angular_content']
-        })
-        
-        # === HISTORICAL PALEOGRAPHY FEATURES ===
+
+        cfg = FEATURE_CONFIGS.get(dataset_type, FEATURE_CONFIGS['global'])
+
+        # ADVANCED VISUAL (texture)
+        if cfg['include_texture']:
+            features.update(extract_texture_features(gray))
+
+        # LAYOUT & SPATIAL
+        if cfg['include_layout']:
+            features.update(extract_layout_features(gray))
+
+        # CONTOUR & SHAPE (primarily local/neume)
+        if cfg['include_contours']:
+            features.update(extract_contour_features(gray))
+
+        # SCRIPT-SPECIFIC
+        features.update(extract_script_features(gray))
+
+        # PALEOGRAPHIC INDICATORS (global/combined)
         if dataset_type in ['global', 'combined']:
-            paleo_features = extract_paleographic_indicators(gray)
-            features.update({
-                'medieval_characteristics': paleo_features['medieval_score'],
-                'ruling_pattern': paleo_features['ruling_strength']
-            })
-        
-        # Ensure all features are valid
-        for key, value in features.items():
-            if np.isnan(value) or np.isinf(value):
-                features[key] = 0.0
-            else:
-                features[key] = float(value)
-        
-        # Return format based on request
+            features.update(extract_paleographic_indicators(gray))
+
+        # Sanitize values & align to the declared order
+        clean_features: Dict[str, float] = {}
+        for k in order:
+            v = float(features.get(k, 0.0))
+            if np.isnan(v) or np.isinf(v):
+                v = 0.0
+            clean_features[k] = v
+
+        # Defensive: ensure all ordered keys are present
+        # (If more keys exist, they are ignored when returning as list)
         if return_dict:
-            return features
-        else:
-            # Return as ordered list based on dataset type
-            feature_order = get_feature_order(dataset_type)
-            return [features.get(name, 0.0) for name in feature_order]
-            
+            return clean_features
+        return [clean_features[k] for k in order]
+
     except Exception as e:
         logger.error(f"Enhanced feature extraction failed: {e}")
-        # Return appropriate number of zero features
-        num_features = config['num_features']
         if return_dict:
-            feature_order = get_feature_order(dataset_type)
-            return {name: 0.0 for name in feature_order}
-        else:
-            return [0.0] * num_features
+            return {k: 0.0 for k in order}
+        return [0.0 for _ in order]
 
 
 def extract_core_features(gray: np.ndarray) -> List[float]:
     """Extract the original 6 core features for backward compatibility."""
-    
-    height, width = gray.shape
-    
-    # Feature 1: Staff line confidence
     staffline_confidence = detect_staffline_confidence(gray)
-    
-    # Feature 2: Text ratio
     text_ratio = calculate_text_ratio(gray)
-    
-    # Features 3-6: Margin measurements
     margins = calculate_margins(gray)
-    
     return [
         staffline_confidence,
         text_ratio,
         margins['top'],
-        margins['bottom'], 
+        margins['bottom'],
         margins['left'],
-        margins['right']
+        margins['right'],
     ]
 
 
 def extract_texture_features(gray: np.ndarray) -> Dict[str, float]:
-    """Extract texture-based features using GLCM and LBP."""
-    
+    """Extract texture-based features using (optional) GLCM and LBP."""
+    if not SKIMAGE_AVAILABLE:
+        logger.warning("scikit-image not available; texture features set to 0.0")
+        return {'contrast': 0.0, 'homogeneity': 0.0, 'energy': 0.0, 'local_binary_pattern': 0.0}
+
     try:
-        # Gray Level Co-occurrence Matrix features
-        from skimage.feature import greycomatrix, greycoprops, local_binary_pattern
-        
-        # Compute GLCM
+        # Downsample for speed
+        if max(gray.shape) > 256:
+            scale = 256 / max(gray.shape)
+            gray_small = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        else:
+            gray_small = gray
+
+        # GLCM with 16 gray levels
+        gray_norm = (gray_small / 16).astype(np.uint8)
         distances = [1, 2]
         angles = [0, np.pi/4, np.pi/2, 3*np.pi/4]
-        
-        # Normalize gray levels to reduce computation
-        gray_norm = (gray / 16).astype(np.uint8)
-        
         glcm = greycomatrix(gray_norm, distances, angles, levels=16, symmetric=True, normed=True)
-        
-        # Extract GLCM properties
-        contrast = greycoprops(glcm, 'contrast').mean()
-        homogeneity = greycoprops(glcm, 'homogeneity').mean()
-        energy = greycoprops(glcm, 'energy').mean()
-        
-        # Local Binary Pattern
+        contrast = float(greycoprops(glcm, 'contrast').mean())
+        homogeneity = float(greycoprops(glcm, 'homogeneity').mean())
+        energy = float(greycoprops(glcm, 'energy').mean())
+
+        # LBP (uniform)
         radius = 3
         n_points = 8 * radius
-        lbp = local_binary_pattern(gray, n_points, radius, method='uniform')
-        
-        # Calculate LBP uniformity (measure of texture regularity)
-        lbp_hist, _ = np.histogram(lbp.ravel(), bins=n_points + 2, 
-                                  range=(0, n_points + 2), density=True)
-        lbp_uniformity = 1.0 - np.sum(lbp_hist[:-1] ** 2)  # Inverse of concentration
-        
+        lbp = local_binary_pattern(gray_small, n_points, radius, method='uniform')
+        lbp_hist, _ = np.histogram(lbp.ravel(), bins=n_points + 2, range=(0, n_points + 2), density=True)
+        lbp_uniformity = float(1.0 - np.sum(lbp_hist[:-1] ** 2))
+
         return {
-            'contrast': float(contrast),
-            'homogeneity': float(homogeneity), 
-            'energy': float(energy),
-            'lbp_uniformity': float(lbp_uniformity)
+            'contrast': contrast,
+            'homogeneity': homogeneity,
+            'energy': energy,
+            'local_binary_pattern': lbp_uniformity,
         }
-        
+
     except Exception as e:
         logger.warning(f"Texture feature extraction failed: {e}")
-        return {
-            'contrast': 0.0,
-            'homogeneity': 0.0,
-            'energy': 0.0,
-            'lbp_uniformity': 0.0
-        }
+        return {'contrast': 0.0, 'homogeneity': 0.0, 'energy': 0.0, 'local_binary_pattern': 0.0}
 
 
 def extract_layout_features(gray: np.ndarray) -> Dict[str, float]:
     """Extract document layout and spatial features."""
-    
-    height, width = gray.shape
-    
     try:
-        # Binarize image
-        _, binary = cv2.threshold(gray, 0, 255, 1 + cv2.THRESH_OTSU)  # type: ignore
-        
-        # Content density (fraction of image with ink)
-        content_density = np.sum(binary > 0) / (height * width)
-        
-        # Symmetry analysis
+        h, w = gray.shape
+        binary = _binarize(gray, invert=INK_IS_WHITE)
+
+        # Content density: fraction of ink pixels
+        content_density = float(np.sum(binary > 0) / (h * w))
+
+        # Symmetry (vertical & horizontal)
         vertical_symmetry = calculate_symmetry(binary, axis=0)
         horizontal_symmetry = calculate_symmetry(binary, axis=1)
-        
+
         # Line spacing regularity
         line_spacing = analyze_line_spacing_regularity(binary)
-        
-        # Margin balance (how evenly distributed are the margins)
+
+        # Margin balance
         margins = calculate_margins(gray)
-        margin_values = [margins['top'], margins['bottom'], margins['left'], margins['right']]
-        margin_balance = 1.0 - (np.std(margin_values) / (np.mean(margin_values) + 1e-6))
-        
+        mv = np.array([margins['top'], margins['bottom'], margins['left'], margins['right']], dtype=float)
+        margin_balance = float(1.0 - (np.std(mv) / (np.mean(mv) + EPS)))
+
         return {
-            'content_density': float(content_density),
-            'vertical_symmetry': float(vertical_symmetry),
-            'horizontal_symmetry': float(horizontal_symmetry),
-            'line_spacing': float(line_spacing),
-            'margin_balance': float(margin_balance)
+            'content_density': content_density,
+            'vertical_symmetry': vertical_symmetry,
+            'horizontal_symmetry': horizontal_symmetry,
+            'line_spacing_regularity': line_spacing,
+            'margin_balance': margin_balance,
         }
-        
+
     except Exception as e:
         logger.warning(f"Layout feature extraction failed: {e}")
         return {
             'content_density': 0.0,
             'vertical_symmetry': 0.0,
             'horizontal_symmetry': 0.0,
-            'line_spacing': 0.0,
-            'margin_balance': 0.0
+            'line_spacing_regularity': 0.0,
+            'margin_balance': 0.0,
         }
 
 
 def extract_contour_features(gray: np.ndarray) -> Dict[str, float]:
-    """Extract contour and shape-based features (important for neume analysis)."""
-    
+    """Extract contour/shape-based features."""
     try:
-        # Binarize and find contours
-        _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)  # type: ignore
-        contours_info = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        contours = contours_info[0] if len(contours_info) == 2 else contours_info[1]
-        
+        binary = _binarize(gray, invert=INK_IS_WHITE)
+        # For shape measures we often prefer ink as 1; already true with INK_IS_WHITE=True
+        ret = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours = _contours_only(ret)
         if not contours:
-            return {'complexity': 0.0, 'roundness': 0.0, 'elongation': 0.0, 'density': 0.0}
-        
-        # Filter significant contours
-        significant_contours = [c for c in contours if cv2.contourArea(c) > 20]  # type: ignore
-        
-        if not significant_contours:
-            return {'complexity': 0.0, 'roundness': 0.0, 'elongation': 0.0, 'density': 0.0}
-        
-        complexities = []
-        roundnesses = []
-        elongations = []
-        
-        for contour in significant_contours:
-            # Shape complexity (perimeter^2 / area)
-            area = cv2.contourArea(contour)  # type: ignore
-            if hasattr(cv2, 'arcLength'):
-                perimeter = cv2.arcLength(contour, True)
-            else:
-                logger.warning("cv2.arcLength not found in your OpenCV installation.")
-                perimeter = 0.0
-            if area > 0 and perimeter > 0:
-                complexity = (perimeter ** 2) / (4 * np.pi * area)
-                complexities.append(complexity)
-            
-            # Roundness (4*pi*area / perimeter^2)
-            if perimeter > 0:
-                roundness = (4 * np.pi * area) / (perimeter ** 2)
-                roundnesses.append(roundness)
-            
-            # Elongation ratio
-            if len(contour) >= 5 and hasattr(cv2, 'fitEllipse'):
-                ellipse = cv2.fitEllipse(contour)  # type: ignore
-                major_axis = max(ellipse[1])
-                minor_axis = min(ellipse[1])
+            return {'shape_complexity': 0.0, 'roundness_score': 0.0, 'elongation_ratio': 0.0, 'contour_density': 0.0}
+
+        # Filter small specks
+        significant = [c for c in contours if cv2.contourArea(c) > 20]
+        if not significant:
+            return {'shape_complexity': 0.0, 'roundness_score': 0.0, 'elongation_ratio': 0.0, 'contour_density': 0.0}
+
+        complexities, roundnesses, elongations = [], [], []
+        for c in significant:
+            area = cv2.contourArea(c)
+            perim = cv2.arcLength(c, True) if hasattr(cv2, 'arcLength') else 0.0
+            if area > 0 and perim > 0:
+                complexities.append((perim ** 2) / (4 * np.pi * area))  # >1 means less circular/more complex
+                roundnesses.append((4 * np.pi * area) / (perim ** 2))
+
+            if len(c) >= 5 and hasattr(cv2, 'fitEllipse'):
+                (cx, cy), (MA, ma), angle = cv2.fitEllipse(c)
+                major_axis, minor_axis = max(MA, ma), min(MA, ma)
                 if minor_axis > 0:
-                    elongation = major_axis / minor_axis
-                    elongations.append(elongation)
-        
-        # Contour density (number of significant contours per area)
-        height, width = gray.shape
-        contour_density = len(significant_contours) / (height * width / 10000)  # per 100x100 px
-        
+                    elongations.append(major_axis / minor_axis)
+
+        h, w = gray.shape
+        density = len(significant) / (h * w / 10000.0)  # per 100x100 px
+
         return {
-            'complexity': float(np.mean(complexities)) if complexities else 0.0,
-            'roundness': float(np.mean(roundnesses)) if roundnesses else 0.0,
-            'elongation': float(np.mean(elongations)) if elongations else 1.0,
-            'density': float(contour_density)
+            'shape_complexity': float(np.mean(complexities)) if complexities else 0.0,
+            'roundness_score': float(np.mean(roundnesses)) if roundnesses else 0.0,
+            'elongation_ratio': float(np.mean(elongations)) if elongations else 1.0,
+            'contour_density': float(density),
         }
-        
+
     except Exception as e:
         logger.warning(f"Contour feature extraction failed: {e}")
-        return {'complexity': 0.0, 'roundness': 0.0, 'elongation': 0.0, 'density': 0.0}
+        return {'shape_complexity': 0.0, 'roundness_score': 0.0, 'elongation_ratio': 0.0, 'contour_density': 0.0}
 
 
 def extract_script_features(gray: np.ndarray) -> Dict[str, float]:
     """Extract features specific to medieval script analysis."""
-    
     try:
-        # Binarize
-        _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)  # type: ignore
-        
-        # Ink density variation (standard deviation of ink pixel intensities)
+        binary = _binarize(gray, invert=INK_IS_WHITE)
+
+        # Ink intensity variability over ink pixels (std / 255)
         ink_pixels = gray[binary > 0]
-        if len(ink_pixels) > 0:
-            ink_variation = np.std(ink_pixels) / 255.0
-        else:
-            ink_variation = 0.0
-        
-        # Stroke width consistency
+        ink_variation = float(np.std(ink_pixels) / 255.0) if ink_pixels.size else 0.0
+
+        # Stroke width consistency with outlier clipping
         stroke_consistency = analyze_stroke_width_consistency(binary)
-        
-        # Angular content (how many sharp angles vs curves)
-        angular_content = analyze_angular_content(binary)
-        
+
+        # Angular content from gray (edges & corners more stable)
+        angular_content = analyze_angular_content(gray)
+
         return {
-            'ink_variation': float(ink_variation),
-            'stroke_consistency': float(stroke_consistency),
-            'angular_content': float(angular_content)
+            'ink_density_variation': ink_variation,
+            'stroke_width_consistency': stroke_consistency,
+            'angular_content': angular_content,
         }
-        
+
     except Exception as e:
         logger.warning(f"Script feature extraction failed: {e}")
-        return {
-            'ink_variation': 0.0,
-            'stroke_consistency': 0.0,
-            'angular_content': 0.0
-        }
+        return {'ink_density_variation': 0.0, 'stroke_width_consistency': 0.0, 'angular_content': 0.0}
 
 
 def extract_paleographic_indicators(gray: np.ndarray) -> Dict[str, float]:
-    """Extract features specific to historical paleographic analysis."""
-    
+    """Extract historical paleographic indicators."""
     try:
-        # Medieval characteristics score (presence of typical medieval features)
         medieval_score = analyze_medieval_characteristics(gray)
-        
-        # Ruling pattern strength (presence of guidelines)
         ruling_strength = detect_ruling_patterns(gray)
-        
-        return {
-            'medieval_score': float(medieval_score),
-            'ruling_strength': float(ruling_strength)
-        }
-        
+        return {'medieval_characteristics': medieval_score, 'ruling_pattern': ruling_strength}
     except Exception as e:
         logger.warning(f"Paleographic indicator extraction failed: {e}")
-        return {
-            'medieval_score': 0.0,
-            'ruling_strength': 0.0
-        }
+        return {'medieval_characteristics': 0.0, 'ruling_pattern': 0.0}
 
 
 # === HELPER FUNCTIONS ===
 
 def detect_staffline_confidence(gray: np.ndarray) -> float:
-    """Original staffline detection with enhanced accuracy."""
+    """Staff line confidence with coverage + spacing regularity."""
     try:
-        _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)  # type: ignore
-        height, width = gray.shape
-        
-        # Horizontal line detection
-        horizontal_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (width // 20, 1))
-        horizontal_lines = cv2.morphologyEx(binary, cv2.MORPH_OPEN, horizontal_kernel)
-        
-        # Calculate confidence based on line coverage and regularity
-        line_coverage = np.sum(horizontal_lines > 0) / (height * width)
-        
-        # Enhanced: Check for regular spacing (typical of staff lines)
-        horizontal_projection = np.sum(horizontal_lines, axis=1)
-        peaks = []
-        for i in range(1, len(horizontal_projection) - 1):
-            if horizontal_projection[i] > horizontal_projection[i-1] and horizontal_projection[i] > horizontal_projection[i+1]:
-                if horizontal_projection[i] > np.mean(horizontal_projection) * 2:
-                    peaks.append(i)
-        
-        regularity_score = 0.0
-        if len(peaks) > 1:
+        binary = _binarize(gray, invert=INK_IS_WHITE)
+        h, w = gray.shape
+
+        # Horizontal line emphasis
+        klen = _scale_kernel(max(1, CANONICAL_WIDTH // 20), w)  # normalized by width
+        horiz_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (klen, 1))
+        horiz_lines = cv2.morphologyEx(binary, cv2.MORPH_OPEN, horiz_kernel)
+
+        coverage = float(np.sum(horiz_lines > 0) / (h * w))
+
+        # Row projection & spacing regularity
+        proj = np.sum(horiz_lines, axis=1).astype(np.float32)
+        proj = ndimage.gaussian_filter1d(proj, sigma=1)
+        thr = np.mean(proj) + 1.5 * np.std(proj)
+        peaks = np.where((proj[1:-1] > proj[:-2]) & (proj[1:-1] > proj[2:]) & (proj[1:-1] > thr))[0] + 1
+
+        regularity = 0.0
+        if peaks.size > 1:
             spacings = np.diff(peaks)
-            if len(spacings) > 0:
-                regularity_score = 1.0 - (np.std(spacings) / (np.mean(spacings) + 1))
-                regularity_score = max(0.0, regularity_score)
-        
-        confidence = (line_coverage * 0.7 + regularity_score * 0.3)
-        return min(1.0, confidence * 5.0)  # Scale appropriately
-        
+            if spacings.size > 0:
+                regularity = float(max(0.0, 1.0 - (np.std(spacings) / (np.mean(spacings) + 1.0))))
+
+        conf = (coverage * 0.7 + regularity * 0.3)
+        return float(min(1.0, conf * 5.0))  # scaled
+
     except Exception as e:
         logger.warning(f"Staffline detection failed: {e}")
         return 0.0
 
 
 def calculate_text_ratio(gray: np.ndarray) -> float:
-    """Calculate ratio of text/ink pixels to total pixels."""
+    """Ratio of ink pixels to total pixels."""
     try:
-        _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-        text_pixels = np.sum(binary > 0)
-        total_pixels = binary.size
-        return text_pixels / total_pixels
-    except:
+        binary = _binarize(gray, invert=INK_IS_WHITE)
+        return float(np.sum(binary > 0) / binary.size)
+    except Exception:
         return 0.0
 
 
 def calculate_margins(gray: np.ndarray) -> Dict[str, float]:
-    """Calculate relative margin sizes."""
+    """Relative margin sizes top/bottom/left/right in [0,1]."""
     try:
-        _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-        height, width = gray.shape
-        
-        # Find bounding box of all content
+        binary = _binarize(gray, invert=INK_IS_WHITE)
+        h, w = gray.shape
         coords = np.column_stack(np.where(binary > 0))
-        if len(coords) == 0:
+        if coords.size == 0:
+            # neutral margins if no content
             return {'top': 0.5, 'bottom': 0.5, 'left': 0.5, 'right': 0.5}
-        
-        top_margin = np.min(coords[:, 0]) / height
-        bottom_margin = (height - np.max(coords[:, 0])) / height
-        left_margin = np.min(coords[:, 1]) / width
-        right_margin = (width - np.max(coords[:, 1])) / width
-        
-        return {
-            'top': float(top_margin),
-            'bottom': float(bottom_margin),
-            'left': float(left_margin),
-            'right': float(right_margin)
-        }
-    except:
+
+        top = float(np.min(coords[:, 0]) / h)
+        bottom = float((h - np.max(coords[:, 0])) / h)
+        left = float(np.min(coords[:, 1]) / w)
+        right = float((w - np.max(coords[:, 1])) / w)
+        return {'top': top, 'bottom': bottom, 'left': left, 'right': right}
+
+    except Exception:
         return {'top': 0.0, 'bottom': 0.0, 'left': 0.0, 'right': 0.0}
 
 
 def calculate_symmetry(binary: np.ndarray, axis: int) -> float:
-    """Calculate symmetry along specified axis (0=vertical, 1=horizontal)."""
+    """
+    Symmetry along axis: 0=vertical, 1=horizontal.
+    Compares the two halves after flipping one.
+    """
     try:
-        if axis == 0:  # Vertical symmetry
-            left_half = binary[:, :binary.shape[1]//2]
-            right_half = np.fliplr(binary[:, binary.shape[1]//2:])
-        else:  # Horizontal symmetry
-            top_half = binary[:binary.shape[0]//2, :]
-            bottom_half = np.flipud(binary[binary.shape[0]//2:, :])
-        
-        # Ensure same dimensions
-        min_dim = min(left_half.shape[axis^1] if axis == 0 else left_half.shape[axis], 
-                     right_half.shape[axis^1] if axis == 0 else right_half.shape[axis])
-        
-        if axis == 0:
-            left_half = left_half[:, :min_dim]
-            right_half = right_half[:, :min_dim]
-        else:
-            left_half = left_half[:min_dim, :]
-            right_half = right_half[:min_dim, :]
-        
-        # Calculate similarity
-        if left_half.size == 0 or right_half.size == 0:
+        if axis == 0:  # vertical
+            A = binary[:, :binary.shape[1] // 2]
+            B = np.fliplr(binary[:, binary.shape[1] - A.shape[1]:])
+        else:          # horizontal
+            A = binary[:binary.shape[0] // 2, :]
+            B = np.flipud(binary[binary.shape[0] - A.shape[0]:, :])
+
+        if A.size == 0 or B.size == 0:
             return 0.0
-        
-        similarity = np.sum(left_half == right_half) / left_half.size
-        return float(similarity)
-        
-    except Exception as e:
-        logger.warning(f"Symmetry calculation failed: {e}")
+
+        # Align shapes if off by 1 row/col
+        min_r = min(A.shape[0], B.shape[0])
+        min_c = min(A.shape[1], B.shape[1])
+        A = A[:min_r, :min_c]
+        B = B[:min_r, :min_c]
+
+        return float(np.mean(A == B))
+    except Exception:
         return 0.0
 
 
 def analyze_line_spacing_regularity(binary: np.ndarray) -> float:
-    """Analyze regularity of line spacing."""
+    """Estimate line spacing regularity from horizontal projection."""
     try:
-        # Horizontal projection to find text lines
-        horizontal_proj = np.sum(binary, axis=1)
-        
-        # Find line centers
-        smoothed = ndimage.gaussian_filter1d(horizontal_proj, sigma=2)
-        line_centers = []
-        
+        proj = np.sum(binary, axis=1).astype(np.float32)
+        smoothed = ndimage.gaussian_filter1d(proj, sigma=2)
+        thr = np.mean(smoothed) + 1.25 * np.std(smoothed)
+
         # Simple peak detection
-        threshold = np.mean(smoothed) * 1.5
-        in_line = False
-        line_start = 0
-        
-        for i, val in enumerate(smoothed):
-            if val > threshold and not in_line:
-                line_start = i
-                in_line = True
-            elif val <= threshold and in_line:
-                line_centers.append((line_start + i) // 2)
-                in_line = False
-        
-        if len(line_centers) < 2:
+        peaks = np.where(
+            (smoothed[1:-1] > smoothed[:-2]) &
+            (smoothed[1:-1] > smoothed[2:]) &
+            (smoothed[1:-1] > thr)
+        )[0] + 1
+
+        if peaks.size < 2:
             return 0.0
-        
-        # Calculate spacing regularity
-        spacings = np.diff(line_centers)
-        if len(spacings) == 0:
-            return 0.0
-        
-        regularity = 1.0 - (np.std(spacings) / (np.mean(spacings) + 1))
-        return max(0.0, float(regularity))
-        
+        spacings = np.diff(peaks)
+        return float(max(0.0, 1.0 - (np.std(spacings) / (np.mean(spacings) + 1.0))))
     except Exception as e:
         logger.warning(f"Line spacing analysis failed: {e}")
         return 0.0
 
 
 def analyze_stroke_width_consistency(binary: np.ndarray) -> float:
-    """Analyze consistency of stroke widths."""
+    """Consistency = 1 - CV of stroke widths (clipped)."""
     try:
-        # Distance transform to get stroke widths
         distance = ndimage.distance_transform_edt(binary)
-        
-        # Get stroke width measurements
-        stroke_widths = distance[binary > 0]
-        
-        if len(stroke_widths) == 0:
+        sw = distance[binary > 0]
+        if sw.size == 0:
             return 0.0
-        
-        # Calculate consistency (inverse of coefficient of variation)
-        mean_width = np.mean(stroke_widths)
-        std_width = np.std(stroke_widths)
-        
-        if mean_width == 0:
+        # Clip heavy tails (illumination/initials)
+        hi = np.percentile(sw, 99)
+        sw = np.clip(sw, 0, hi)
+        mean_w = float(np.mean(sw))
+        std_w = float(np.std(sw))
+        if mean_w <= EPS:
             return 0.0
-        
-        consistency = 1.0 - (std_width / mean_width)
-        return max(0.0, float(consistency))
-        
+        return float(max(0.0, 1.0 - (std_w / (mean_w + EPS))))
     except Exception as e:
         logger.warning(f"Stroke width analysis failed: {e}")
         return 0.0
 
 
-def analyze_angular_content(binary: np.ndarray) -> float:
-    """Analyze amount of angular vs curved content."""
+def analyze_angular_content(gray: np.ndarray) -> float:
+    """Corner-to-edge ratio as a proxy for angularity (on gray for stability)."""
     try:
-        # Edge detection
-        if hasattr(cv2, 'Canny'):
-            edges = cv2.Canny(binary, 50, 150)
-        else:
-            logger.warning("cv2.Canny not found in your OpenCV installation.")
-            edges = np.zeros_like(binary)
-        
-        # Corner detection
-        if hasattr(cv2, 'cornerHarris'):
-            corners = cv2.cornerHarris(binary.astype(np.float32), 2, 3, 0.04)
-            # Calculate angular content ratio
-            corner_pixels = np.sum(corners > 0.01 * corners.max()) if corners.max() > 0 else 0
-        else:
-            logger.warning("cv2.cornerHarris not found in your OpenCV installation.")
-            corner_pixels = 0
-
-        edge_pixels = np.sum(edges > 0)
-        
+        # Light blur for stability
+        blur = cv2.GaussianBlur(gray, (3, 3), 0)
+        edges = cv2.Canny(blur, 50, 150) if hasattr(cv2, 'Canny') else np.zeros_like(gray)
+        edge_pixels = int(np.sum(edges > 0))
         if edge_pixels == 0:
             return 0.0
-        
-        angular_ratio = corner_pixels / edge_pixels
-        return min(1.0, float(angular_ratio))
-        
+
+        if hasattr(cv2, 'cornerHarris'):
+            float32 = np.float32(blur)
+            corners = cv2.cornerHarris(float32, 2, 3, 0.04)
+            cmax = corners.max() if corners.size else 0.0
+            corner_pixels = int(np.sum(corners > 0.01 * cmax)) if cmax > 0 else 0
+        else:
+            corner_pixels = 0
+
+        return float(min(1.0, corner_pixels / (edge_pixels + EPS)))
     except Exception as e:
         logger.warning(f"Angular content analysis failed: {e}")
         return 0.0
 
 
 def analyze_medieval_characteristics(gray: np.ndarray) -> float:
-    """Analyze presence of typical medieval manuscript characteristics."""
+    """Heuristic score aggregating complexity, density variance, stroke variability."""
     try:
         score = 0.0
-        
-        # Check for typical medieval features
-        _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-        
-        # 1. Presence of decorative elements (high complexity shapes)
-        contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        complex_shapes = sum(1 for c in contours if cv2.contourArea(c) > 100 and 
-                           cv2.arcLength(c, True)**2 / (4 * np.pi * cv2.contourArea(c)) > 4)  # type: ignore
-        
+        binary = _binarize(gray, invert=INK_IS_WHITE)
+
+        # 1) Decorative/complex shapes
+        ret = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours = _contours_only(ret)
+        complex_shapes = 0
+        for c in contours:
+            area = cv2.contourArea(c)
+            if area <= 100:
+                continue
+            perim = cv2.arcLength(c, True)
+            if area > 0 and perim > 0:
+                complexity = (perim ** 2) / (4 * np.pi * area)
+                if complexity > 4:
+                    complex_shapes += 1
         if complex_shapes > 0:
             score += 0.3
-        
-        # 2. Irregular text density (characteristic of handwritten manuscripts)
-        regions = [binary[i:i+50, j:j+50] for i in range(0, binary.shape[0]-50, 50) 
-                  for j in range(0, binary.shape[1]-50, 50)]
-        densities = [np.sum(region) / region.size for region in regions if region.size > 0]
-        
+
+        # 2) Regional density variance
+        H, W = binary.shape
+        step = max(1, min(H, W) // 10)
+        densities = []
+        for i in range(0, H - step, step):
+            for j in range(0, W - step, step):
+                region = binary[i:i+step, j:j+step]
+                if region.size:
+                    densities.append(np.mean(region > 0))
         if len(densities) > 1 and np.std(densities) > 0.1:
             score += 0.4
-        
-        # 3. Presence of varied stroke widths
+
+        # 3) Stroke width variability
         distance = ndimage.distance_transform_edt(binary)
-        stroke_widths = distance[binary > 0]
-        
-        if len(stroke_widths) > 0 and np.std(stroke_widths) / (np.mean(stroke_widths) + 1) > 0.3:
-            score += 0.3
-        
-        return min(1.0, float(score))
-        
+        sw = distance[binary > 0]
+        if sw.size:
+            sw_cv = np.std(sw) / (np.mean(sw) + 1.0)
+            if sw_cv > 0.3:
+                score += 0.3
+
+        return float(min(1.0, score))
+
     except Exception as e:
         logger.warning(f"Medieval characteristics analysis failed: {e}")
         return 0.0
 
 
 def detect_ruling_patterns(gray: np.ndarray) -> float:
-    """Detect ruling patterns (guidelines) typical in medieval manuscripts."""
+    """Detect faint horizontal ruling via percentile binarization + morphology (+ optional Hough)."""
     try:
-        # Look for very faint horizontal lines (ruling)
-        # Use a lighter threshold to catch faint guidelines
-        _, strong_binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)  # type: ignore
-        _, weak_binary = cv2.threshold(gray, 200, 255, cv2.THRESH_BINARY_INV)  # type: ignore
-        
-        # Ruling would appear in weak but not strong threshold
-        ruling_candidates = weak_binary - strong_binary
-        
-        # Look for horizontal line patterns
-        height, width = gray.shape
-        horizontal_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (width // 10, 1))
-        ruling_lines = cv2.morphologyEx(ruling_candidates, cv2.MORPH_OPEN, horizontal_kernel)
-        
-        ruling_strength = np.sum(ruling_lines > 0) / (height * width)
-        return min(1.0, float(ruling_strength * 10))  # Scale up weak signals
-        
+        h, w = gray.shape
+
+        # Strong ink (OTSU), weak candidate (percentile on gray)
+        strong = _binarize(gray, invert=INK_IS_WHITE)
+        t = np.percentile(gray, 85)  # tuneable
+        _, weak = cv2.threshold(gray, t, 255, cv2.THRESH_BINARY_INV)
+
+        # Candidates present in weak but not in strong
+        ruling_candidates = cv2.subtract(weak, strong)
+
+        # Emphasize long horizontals
+        klen = _scale_kernel(max(3, CANONICAL_WIDTH // 10), w)
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (klen, 1))
+        opened = cv2.morphologyEx(ruling_candidates, cv2.MORPH_OPEN, kernel)
+
+        # Optional Hough refinement to keep near-horizontal line pixels
+        if hasattr(cv2, 'HoughLinesP'):
+            edges = cv2.Canny(opened, 50, 150)
+            lines = cv2.HoughLinesP(edges, 1, np.pi/180, threshold=30,
+                                    minLineLength=klen, maxLineGap=5)
+            mask = np.zeros_like(opened)
+            if lines is not None:
+                for x1, y1, x2, y2 in lines[:, 0]:
+                    # keep near-horizontal (|dy| small)
+                    if abs(y2 - y1) <= 2:  # ~±2 px tolerance
+                        cv2.line(mask, (x1, y1), (x2, y2), 255, 1)
+            refined = cv2.bitwise_and(opened, mask)
+            ruling_pixels = int(np.sum(refined > 0))
+        else:
+            ruling_pixels = int(np.sum(opened > 0))
+
+        strength = ruling_pixels / float(h * w)
+        return float(min(1.0, strength * 10.0))  # scale weak signals
+
     except Exception as e:
         logger.warning(f"Ruling pattern detection failed: {e}")
         return 0.0
 
 
 def get_feature_order(dataset_type: str) -> List[str]:
-    """Get the ordered list of feature names for a given dataset type."""
-    
-    base_features = [
-        'staffline_confidence', 'text_ratio', 'top_margin', 
-        'bottom_margin', 'left_margin', 'right_margin'
-    ]
-    
-    texture_features = [
-        'contrast', 'homogeneity', 'energy', 'local_binary_pattern'
-    ]
-    
-    layout_features = [
-        'content_density', 'vertical_symmetry', 'horizontal_symmetry',
-        'line_spacing_regularity', 'margin_balance'
-    ]
-    
-    contour_features = [
-        'shape_complexity', 'roundness_score', 'elongation_ratio', 'contour_density'
-    ]
-    
-    script_features = [
-        'ink_density_variation', 'stroke_width_consistency', 'angular_content'
-    ]
-    
-    paleo_features = [
-        'medieval_characteristics', 'ruling_pattern'
-    ]
-    
+    """Ordered list of feature names for a given dataset type."""
+    base = ['staffline_confidence', 'text_ratio', 'top_margin', 'bottom_margin', 'left_margin', 'right_margin']
+    texture = ['contrast', 'homogeneity', 'energy', 'local_binary_pattern']
+    layout = ['content_density', 'vertical_symmetry', 'horizontal_symmetry', 'line_spacing_regularity', 'margin_balance']
+    contour = ['shape_complexity', 'roundness_score', 'elongation_ratio', 'contour_density']
+    script = ['ink_density_variation', 'stroke_width_consistency', 'angular_content']
+    paleo = ['medieval_characteristics', 'ruling_pattern']
+
     if dataset_type == 'global':
-        return base_features + texture_features + layout_features + script_features + paleo_features
+        return base + texture + layout + script + paleo
     elif dataset_type == 'local':
-        return base_features + texture_features + contour_features + script_features
-    else:  # combined
-        return (base_features + texture_features + layout_features + 
-                contour_features + script_features + paleo_features)
+        return base + texture + contour + script
+    else:  # 'combined'
+        return base + texture + layout + contour + script + paleo
 
 
 def get_feature_count(dataset_type: str) -> int:
-    """Get the number of features for a given dataset type."""
+    """Number of features for a given dataset type."""
     return len(get_feature_order(dataset_type))
 
 
-# Backward compatibility function
+# Backward compatibility: original 6
 def extract_paleographic_features(img: Image.Image, return_dict: bool = False):
     """
     Backward compatible function that returns original 6 features.
-    Use extract_enhanced_paleographic_features for extended feature sets.
+    Use extract_enhanced_paleographic_features for full feature sets.
     """
-    features = extract_enhanced_paleographic_features(img, 'global', return_dict)
-    feature_order = get_feature_order('global')[:6]
+    order = get_feature_order('global')[:6]
+    feats = extract_enhanced_paleographic_features(img, 'global', return_dict=True)
+    # feats is dict by force; return as requested
     if return_dict:
-        # Ensure features is a dict
-        if isinstance(features, dict):
-            return {k: features.get(k, 0.0) for k in feature_order}
-        else:
-            # If features is a list, map to dict using order
-            return {k: features[i] if i < len(features) else 0.0 for i, k in enumerate(feature_order)}
+        return {k: float(feats.get(k, 0.0)) for k in order}
+    return [float(feats.get(k, 0.0)) for k in order]
+
+
+# === CLI (batch processing) ===
+def _load_image(path: Path) -> Optional[Image.Image]:
+    try:
+        return Image.open(path).convert('RGB')
+    except Exception as e:
+        logger.warning(f"Failed to open image {path}: {e}")
+        return None
+
+def _process_one(path: Path, dataset_type: str) -> Optional[Dict[str, Union[str, float]]]:
+    img = _load_image(path)
+    if img is None:
+        return None
+    feats = extract_enhanced_paleographic_features(img, dataset_type, return_dict=True)
+    feats_row: Dict[str, Union[str, float]] = {'path': str(path)}
+    feats_row.update(feats)
+    return feats_row
+
+def _iter_images(input_path: Path):
+    if input_path.is_dir():
+        exts = {'.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.webp'}
+        for p in sorted(input_path.rglob('*')):
+            if p.suffix.lower() in exts:
+                yield p
     else:
-        # Ensure features is a list before slicing
-        if isinstance(features, list):
-            return features[:6]
-        elif isinstance(features, dict):
-            # Convert dict to list using order
-            return [features.get(k, 0.0) for k in feature_order]
-        else:
-            return [0.0] * 6
+        yield input_path
+
+def main():
+    parser = argparse.ArgumentParser(description="POSSUMM Enhanced Feature Extraction (Revised)")
+    parser.add_argument('--input', required=True, type=Path, help='Image file or directory')
+    parser.add_argument('--dataset-type', default='global', choices=['global', 'local', 'combined'])
+    parser.add_argument('--out', required=True, type=Path, help='Output CSV or Parquet file')
+    parser.add_argument('--num-workers', type=int, default=0, help='Parallel workers (0=serial)')
+    args = parser.parse_args()
+
+    paths = list(_iter_images(args.input))
+    if not paths:
+        logger.error("No input images found.")
+        return
+
+    logger.info(f"Dataset type: {args.dataset_type} | features: {get_feature_count(args.dataset_type)}")
+    logger.info(f"Processing {len(paths)} image(s)...")
+
+    rows: List[Dict[str, Union[str, float]]] = []
+    if args.num_workers and args.num_workers > 0:
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        with ProcessPoolExecutor(max_workers=args.num_workers) as ex:
+            futs = [ex.submit(_process_one, p, args.dataset_type) for p in paths]
+            for f in as_completed(futs):
+                row = f.result()
+                if row is not None:
+                    rows.append(row)
+    else:
+        for p in paths:
+            row = _process_one(p, args.dataset_type)
+            if row is not None:
+                rows.append(row)
+
+    if not rows:
+        logger.error("No features extracted.")
+        return
+
+    # Write output
+    out = args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    if out.suffix.lower() in {'.parquet', '.pq'}:
+        if not PANDAS_AVAILABLE:
+            logger.error("pandas not available; cannot write Parquet. Install pandas/pyarrow or output CSV instead.")
+            return
+        try:
+            df = pd.DataFrame(rows)
+            # Parquet preferred for speed/precision; requires pyarrow or fastparquet
+            df.to_parquet(out, index=False)
+            logger.info(f"Wrote Parquet: {out}")
+        except Exception as e:
+            logger.error(f"Failed to write Parquet: {e}")
+    else:
+        # CSV fallback—works without pandas if needed
+        try:
+            if PANDAS_AVAILABLE:
+                pd.DataFrame(rows).to_csv(out, index=False)
+            else:
+                # Minimal CSV writer without pandas
+                import csv
+                keys = list(rows[0].keys())
+                with out.open('w', newline='', encoding='utf-8') as f:
+                    w = csv.DictWriter(f, fieldnames=keys)
+                    w.writeheader()
+                    for r in rows:
+                        w.writerow(r)
+            logger.info(f"Wrote CSV: {out}")
+        except Exception as e:
+            logger.error(f"Failed to write CSV: {e}")
 
 
-# Testing function
 if __name__ == "__main__":
-    import sys
-    
-    print("Testing Enhanced POSSUMM Feature Extraction...")
-    
-    # Test with dummy image
-    test_array = np.random.randint(0, 255, (400, 600, 3), dtype=np.uint8)
-    test_img = Image.fromarray(test_array)
-    
-    for dataset_type in ['global', 'local', 'combined']:
-        print(f"\n=== Testing {dataset_type.upper()} features ===")
-        
-        features_dict = extract_enhanced_paleographic_features(
-            test_img, dataset_type, return_dict=True
-        )
-        features_list = extract_enhanced_paleographic_features(
-            test_img, dataset_type, return_dict=False
-        )
-        
-        print(f"Number of features: {len(features_list)}")
-        print(f"Expected features: {get_feature_count(dataset_type)}")
-        
-        print("Feature names and values:")
-        for name, value in list(features_dict.items())[:10]:  # Show first 10
-            print(f"  {name}: {value:.4f}")
-        
-        if len(features_dict) > 10:
-            print(f"  ... and {len(features_dict) - 10} more features")
-    
-    print("\n✅ Enhanced feature extraction test completed!")
-    print(f"\nFeature counts by dataset type:")
-    for dt in ['global', 'local', 'combined']:
-        print(f"  {dt}: {get_feature_count(dt)} features")
+    # Quick smoke test (random image) remains optional for users.
+    # Run the CLI for real batches.
+    main()

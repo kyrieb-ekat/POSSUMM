@@ -1,0 +1,57 @@
+POSSUMM BATCH TEST SUMMARY
+==============================
+
+Model: model_fold4_20250619_190038_final.weights.h5
+Architecture Used: standard_8feat
+Features: 8
+Images Tested: 41
+Total Time: 0.1 minutes
+Average Time per Image: 0.17 seconds
+
+Success Rate: 41/41 (100.0%)
+
+Accuracy: 26/41 (63.4%)
+
+CLASS-WISE RESULTS:
+-------------------------
+beneventan (11 samples):
+  Accuracy: 10/11 (90.9%)
+  Avg Confidence: 67.5%
+  Misclassifications:
+    As St. Gall: 1 (9.1%)
+
+hispanic (10 samples):
+  Accuracy: 3/10 (30.0%)
+  Avg Confidence: 48.6%
+  Misclassifications:
+    As St. Gall: 5 (50.0%)
+    As Beneventan: 2 (20.0%)
+
+square (10 samples):
+  Accuracy: 4/10 (40.0%)
+  Avg Confidence: 55.4%
+  Misclassifications:
+    As Hispanic: 2 (20.0%)
+    As Beneventan: 4 (40.0%)
+
+st_gall (10 samples):
+  Accuracy: 9/10 (90.0%)
+  Avg Confidence: 64.0%
+  Misclassifications:
+    As Beneventan: 1 (10.0%)
+
+
+OVERALL PREDICTION DISTRIBUTION:
+-------------------------
+Beneventan: 17 (41.5%)
+Hispanic: 5 (12.2%)
+Square: 4 (9.8%)
+St. Gall: 15 (36.6%)
+
+CONFIDENCE STATISTICS:
+--------------------
+Mean: 0.591
+Std:  0.144
+Min:  0.370
+Max:  0.877
+High confidence (>80%): 3/41 (7.3%)

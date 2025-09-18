@@ -1,0 +1,76 @@
+POSSUMM MODEL RANKING REPORT
+==================================================
+
+Ranking Criteria: ACCURACY
+Total Models Evaluated: 22
+Failed Models: 0
+
+🏆 TOP PERFORMING MODELS
+------------------------------
+
+1. model_fold4_20250619_190038_final
+   Path: /Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold4_20250619_190038_final.weights.h5
+   Accuracy: 0.9412
+   Macro F1: 0.9318
+   Precision: 0.9187
+   Recall: 0.9482
+   Mean Confidence: 0.8646
+   Std Confidence: 0.1602
+   Per-class F1: st_gall=0.978 hispanic=0.919 beneventan=0.875 square=0.956 
+
+2. model_fold5_20250619_190038_best
+   Path: /Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold5_20250619_190038_best.weights.h5
+   Accuracy: 0.9314
+   Macro F1: 0.9132
+   Precision: 0.9205
+   Recall: 0.9285
+   Mean Confidence: 0.8670
+   Std Confidence: 0.1645
+   Per-class F1: st_gall=1.000 hispanic=0.875 beneventan=0.811 square=0.967 
+
+3. model_fold5_20250619_190038_final
+   Path: /Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold5_20250619_190038_final.weights.h5
+   Accuracy: 0.9314
+   Macro F1: 0.9132
+   Precision: 0.9205
+   Recall: 0.9285
+   Mean Confidence: 0.8670
+   Std Confidence: 0.1645
+   Per-class F1: st_gall=1.000 hispanic=0.875 beneventan=0.811 square=0.967 
+
+4. model_fold4_20250619_190038_best
+   Path: /Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold4_20250619_190038_best.weights.h5
+   Accuracy: 0.9216
+   Macro F1: 0.9086
+   Precision: 0.8992
+   Recall: 0.9317
+   Mean Confidence: 0.8709
+   Std Confidence: 0.1431
+   Per-class F1: st_gall=1.000 hispanic=0.857 beneventan=0.833 square=0.944 
+
+5. model_fold2_20250619_184048_best
+   Path: /Users/kyriebouressa/Documents/POSSUMM/backend/src/training/8ktest_1_models/local/model_fold2_20250619_184048_best.weights.h5
+   Accuracy: 0.9020
+   Macro F1: 0.8790
+   Precision: 0.9015
+   Recall: 0.8682
+   Mean Confidence: 0.4141
+   Std Confidence: 0.1196
+   Per-class F1: st_gall=0.872 hispanic=0.882 beneventan=0.812 square=0.949 
+
+📊 STATISTICAL SUMMARY
+-------------------------
+Accuracy Statistics:
+  Mean: 0.7424
+  Std:  0.1588
+  Min:  0.4608
+  Max:  0.9412
+
+F1 Score Statistics:
+  Mean: 0.6339
+  Std:  0.2591
+  Min:  0.1577
+  Max:  0.9318
+
+💡 RECOMMENDATIONS
+--------------------
